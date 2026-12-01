@@ -38,6 +38,7 @@ Efter det første build skal imaget gøres offentligt, så Portainer kan hente d
 8. **Environment variables** → **+ Add an environment variable**:
    - `ACCESS_CODE` = jeres orkesterkode
    - `ONCUE_PORT` = `8090` (eller en anden ledig port)
+   - `TUNNEL_TOKEN` = token fra Cloudflare (se afsnittet om Cloudflare Tunnel nedenfor)
 9. Tryk **Deploy the stack**.
 10. Under **Containers** skal `oncue` stå som **running**.
 
@@ -50,8 +51,28 @@ Sangene på telefonerne bliver ikke berørt af opdateringer.
 
 ---
 
+## Cloudflare Tunnel – https://oncue.kocheng.dk
+Stacken indeholder en `cloudflared`-container (`oncue-tunnel`), der sender `https://oncue.kocheng.dk` ind til OnCue uden at åbne porte i routeren. Med HTTPS virker appen også offline og kan bruges hjemmefra af hele orkestret.
+
+**Opret tunnelen (én gang):**
+1. Åbn `https://one.dash.cloudflare.com` og log ind.
+2. **Networks** → **Tunnels** → **+ Create a tunnel**.
+3. Vælg **Cloudflared** → **Next**.
+4. **Tunnel name**: `oncue` → **Save tunnel**.
+5. Under **Choose your environment** vælg **Docker**. Kopiér den lange token efter `--token` i kommandoen (start med `eyJ…`). Kør ikke kommandoen – containeren ligger i stacken.
+6. Tryk **Next**.
+7. **Public hostname**:
+   - **Subdomain**: `oncue`
+   - **Domain**: `kocheng.dk`
+   - **Path**: (tom)
+   - **Service Type**: `HTTP`
+   - **URL**: `oncue:8000`
+8. Tryk **Save tunnel**.
+9. Læg tokenen ind i Portainer som miljøvariablen `TUNNEL_TOKEN` (se ovenfor), og tryk **Update the stack**.
+10. Når `oncue-tunnel` kører, står tunnelen som **Healthy** i Cloudflare, og `https://oncue.kocheng.dk` viser forsiden.
+
 ## Brug
-1. Åbn Safari på iPhone/iPad: `http://<Pi-IP>:8090`
+1. Åbn Safari på iPhone/iPad: `https://oncue.kocheng.dk` (eller på hjemmenettet `http://<Pi-IP>:8090`) → tryk **▶ Åbn OnCue**
 2. Læg den på hjemmeskærmen: **Del** → **Føj til hjemmeskærm** → **Tilføj**
 3. **📷 Ny sang** → vælg fotos eller en PDF (også fra Box/iCloud via Filer) → udfyld titel og stemme → skriv orkesterkoden → **Genkend noder**. En side tager ca. ½–3 minutter på en Pi 5.
 4. **✏️ Ret** → tryk på en takt for at rette pauselængde, taktart, optakt, eller indsætte/slette takter. Takter, hvor længden ikke passer, bliver listet øverst.
