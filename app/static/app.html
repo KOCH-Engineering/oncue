@@ -532,7 +532,7 @@ applyMe();
 async function refreshLib(selectId){
   LIB=(await DB.all()).sort((a,b)=>songLabel(a).localeCompare(songLabel(b),'da'));
   const sel=$('song'); sel.innerHTML='';
-  const o0=document.createElement('option'); o0.value=''; o0.textContent=LIB.length?'— vælg sang (demo: Jingle Bells) —':'Demo: Jingle Bells'; sel.appendChild(o0);
+  const o0=document.createElement('option'); o0.value=''; o0.textContent=LIB.length?'— vælg sang (demo: Jingle Bells, 1. stemme trompet) —':'Demo: Jingle Bells – 1. stemme trompet'; sel.appendChild(o0);
   const order=INSTR.map(x=>x[0]); const groups={};
   const me=ME.get();
   for(const s of LIB){ if(me.only&&me.instr&&instrOf(s)!==me.instr) continue; (groups[instrOf(s)]=groups[instrOf(s)]||[]).push(s); }
