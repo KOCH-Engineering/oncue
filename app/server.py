@@ -1,0 +1,224 @@
+"""OnCue – OMR-server.
+
+Tager fotos/PDF'er af nodestemmer imod, kører dem gennem homr (OMR) og sender
+MusicXML tilbage. Serveren gemmer ingen noder: hvert job slettes, når resultatet
+er hentet (eller efter JOB_TTL sekunder). Biblioteket ligger på brugerens enhed.
+
+KOCH Engineering, Henrik J. Koch, Denmark
+"""
+import os, re, io, uuid, time, shutil, threading, queue, subprocess, tempfile
+import xml.etree.ElementTree as ET
+from fastapi import FastAPI, UploadFile, File, Form, Header, HTTPException
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
+
+ACCESS_CODE = os.environ.get("ACCESS_CODE", "").strip()
+JOB_TTL = int(os.environ.get("JOB_TTL", "3600"))
+MAX_PAGES = int(os.environ.get("MAX_PAGES", "12"))
+MAX_SIDE = int(os.environ.get("MAX_SIDE", "3600"))      # downscale very large photos
+HOMR_TIMEOUT = int(os.environ.get("HOMR_TIMEOUT", "1500"))  # seconds per page
+STATIC = os.path.join(os.path.dirname(__file__), "static")
+
+app = FastAPI(title="OnCue")
+jobs: dict[str, dict] = {}
+work: "queue.Queue[str]" = queue.Queue()
+lock = threading.Lock()
+
+
+def check_code(code: str | None):
+    if ACCESS_CODE and (code or "").strip() != ACCESS_CODE:
+        raise HTTPException(401, "Forkert eller manglende orkesterkode")
+
+
+# ---------------------------------------------------------------- pages
+def to_pages(name: str, data: bytes, outdir: str, start: int) -> list[str]:
+    """Turn an upload (image or PDF) into PNG page files."""
+    from PIL import Image, ImageOps
+    pages = []
+    if name.lower().endswith(".pdf") or data[:4] == b"%PDF":
+        import pypdfium2 as pdfium
+        pdf = pdfium.PdfDocument(data)
+        for i in range(len(pdf)):
+            img = pdf[i].render(scale=250 / 72).to_pil()
+            p = os.path.join(outdir, f"page{start + len(pages):03d}.png")
+            img.convert("RGB").save(p)
+            pages.append(p)
+    else:
+        img = Image.open(io.BytesIO(data))
+        img = ImageOps.exif_transpose(img).convert("RGB")
+        if max(img.size) > MAX_SIDE:
+            img.thumbnail((MAX_SIDE, MAX_SIDE))
+        p = os.path.join(outdir, f"page{start:03d}.png")
+        img.save(p)
+        pages.append(p)
+    return pages
+
+
+# ---------------------------------------------------------------- MusicXML helpers
+def merge_pages(files: list[str]) -> ET.ElementTree:
+    """Append the measures of page 2..n to page 1."""
+    tree = ET.parse(files[0])
+    part = tree.getroot().find("part")
+    for f in files[1:]:
+        p2 = ET.parse(f).getroot().find("part")
+        for i, m in enumerate(p2.findall("measure")):
+            if i == 0:
+                # a new page starts a new system; drop attributes that only repeat clef/key/time
+                pr = m.find("print")
+                if pr is None:
+                    pr = ET.Element("print"); m.insert(0, pr)
+                pr.set("new-system", "yes"); pr.set("new-page", "yes")
+            part.append(m)
+    return tree
+
+
+def measure_len(m: ET.Element, div: int) -> float:
+    cur = mx = 0.0
+    for n in m:
+        if n.tag == "backup":
+            cur -= int(n.findtext("duration") or 0) / div
+        elif n.tag == "forward":
+            cur += int(n.findtext("duration") or 0) / div; mx = max(mx, cur)
+        elif n.tag == "note" and n.find("chord") is None and n.find("grace") is None:
+            cur += int(n.findtext("duration") or 0) / div; mx = max(mx, cur)
+    return mx
+
+
+def autofix(tree: ET.ElementTree, title: str, part_name: str, tempo: int | None) -> dict:
+    """Small automatic repairs. Returns notes about what was changed."""
+    root = tree.getroot(); part = root.find("part"); notes = []
+    ms = part.findall("measure")
+    div = int(root.findtext(".//divisions") or 1)
+    beats = int(root.findtext(".//time/beats") or 4); bt = int(root.findtext(".//time/beat-type") or 4)
+    # pickup: first bar shorter than the time signature and not a whole-bar rest
+    if ms:
+        first = ms[0]
+        ln = measure_len(first, div)
+        full = beats * 4 / bt
+        if 0 < ln < full - 1e-6 and first.find(".//rest[@measure='yes']") is None:
+            first.set("implicit", "yes"); notes.append("Første takt er sat som optakt")
+    # numbering: pickup = 0
+    base = 0 if ms and ms[0].get("implicit") == "yes" else 1
+    for i, m in enumerate(ms):
+        m.set("number", str(base + i))
+    # titles
+    if title:
+        w = root.find("work")
+        if w is None:
+            w = ET.Element("work"); root.insert(0, w)
+        wt = w.find("work-title")
+        if wt is None:
+            wt = ET.SubElement(w, "work-title")
+        wt.text = title
+    if part_name:
+        pn = root.find("part-list/score-part/part-name")
+        if pn is not None:
+            pn.text = part_name
+    if tempo and ms:
+        d = ET.Element("direction"); d.set("placement", "above")
+        ET.SubElement(d, "direction-type")
+        s = ET.SubElement(d, "sound"); s.set("tempo", str(tempo))
+        ms[0].insert(0, d)
+    # bars whose length doesn't match the time signature (likely misread)
+    bad = []
+    for m in ms:
+        t = m.find(".//time")
+        if t is not None:
+            beats = int(t.findtext("beats")); bt = int(t.findtext("beat-type"))
+        if m.get("implicit") == "yes" or m.find(".//rest[@measure='yes']") is not None:
+            continue
+        ln = measure_len(m, div)
+        if abs(ln - beats * 4 / bt) > 1e-3:
+            bad.append(m.get("number"))
+    if bad:
+        notes.append("Takter med forkert længde: " + ", ".join(bad[:20]))
+    return {"notes": notes, "suspect": bad}
+
+
+# ---------------------------------------------------------------- worker
+def run_job(jid: str):
+    job = jobs[jid]
+    d = job["dir"]
+    try:
+        pages = []
+        for name, data in job.pop("uploads"):
+            pages += to_pages(name, data, d, len(pages))
+            if len(pages) > MAX_PAGES:
+                raise RuntimeError(f"For mange sider (højst {MAX_PAGES})")
+        job["pages"] = len(pages)
+        xmls = []
+        for i, p in enumerate(pages):
+            job.update(state="running", page=i + 1, msg=f"Genkender side {i + 1} af {len(pages)}…")
+            r = subprocess.run(["homr", p], cwd=d, capture_output=True, text=True, timeout=HOMR_TIMEOUT)
+            x = os.path.splitext(p)[0] + ".musicxml"
+            if r.returncode != 0 or not os.path.exists(x):
+                raise RuntimeError(f"OMR fejlede på side {i + 1}: " + (r.stderr or r.stdout)[-400:])
+            xmls.append(x)
+        tree = merge_pages(xmls)
+        info = autofix(tree, job["title"], job["part"], job["tempo"])
+        buf = io.BytesIO(); tree.write(buf, encoding="UTF-8", xml_declaration=True)
+        job.update(state="done", msg="Færdig", xml=buf.getvalue().decode("utf-8"), info=info)
+    except Exception as e:  # noqa: BLE001
+        job.update(state="error", msg=str(e))
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
+def worker():
+    while True:
+        jid = work.get()
+        if jid in jobs:
+            run_job(jid)
+
+
+def janitor():
+    while True:
+        time.sleep(300)
+        now = time.time()
+        with lock:
+            for k in [k for k, j in jobs.items() if now - j["t"] > JOB_TTL]:
+                shutil.rmtree(jobs[k].get("dir", ""), ignore_errors=True)
+                jobs.pop(k, None)
+
+
+threading.Thread(target=worker, daemon=True).start()
+threading.Thread(target=janitor, daemon=True).start()
+
+
+# ---------------------------------------------------------------- API
+@app.get("/api/ping")
+def ping(x_access_code: str | None = Header(None)):
+    check_code(x_access_code)
+    return {"ok": True, "queue": work.qsize()}
+
+
+@app.post("/api/convert")
+async def convert(files: list[UploadFile] = File(...), title: str = Form(""), part: str = Form(""),
+                  tempo: str = Form(""), x_access_code: str | None = Header(None)):
+    check_code(x_access_code)
+    if not files:
+        raise HTTPException(400, "Ingen filer")
+    jid = uuid.uuid4().hex
+    ups = [(f.filename or "upload", await f.read()) for f in files]
+    t = int(tempo) if re.fullmatch(r"\d{2,3}", tempo or "") else None
+    with lock:
+        jobs[jid] = {"t": time.time(), "state": "queued", "msg": "I kø…", "dir": tempfile.mkdtemp(prefix="omr_"),
+                     "uploads": ups, "title": title.strip(), "part": part.strip(), "tempo": t}
+    work.put(jid)
+    return {"id": jid, "ahead": work.qsize() - 1}
+
+
+@app.get("/api/jobs/{jid}")
+def job_status(jid: str, x_access_code: str | None = Header(None)):
+    check_code(x_access_code)
+    j = jobs.get(jid)
+    if not j:
+        raise HTTPException(404, "Ukendt job")
+    out = {k: j.get(k) for k in ("state", "msg", "page", "pages")}
+    if j["state"] in ("done", "error"):
+        out["xml"] = j.get("xml"); out["info"] = j.get("info")
+        jobs.pop(jid, None)  # nothing is kept on the server once fetched
+    return JSONResponse(out)
+
+
+app.mount("/", StaticFiles(directory=STATIC, html=True), name="static")

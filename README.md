@@ -1,0 +1,76 @@
+# OnCue
+
+**Øv din stemme – og kom ind på det rigtige tidspunkt.**
+
+OnCue laver et foto eller en PDF af din nodestemme om til noder, du kan afspille: med metronom, indtælling, overspring af pauser, stiknoder, swing og ventilgreb. Den er lavet til musikere i harmoni- og byorkestre, der øver deres egen stemme hjemme.
+
+KOCH Engineering, Henrik J. Koch, Denmark – https://www.linkedin.com/in/henrikjkoch/
+
+## Indhold
+- **Appen (PWA)** – afspiller, bibliotek, import og rettefunktion. Åbnes i Safari på iPhone/iPad og kan lægges på hjemmeskærmen.
+- **OMR-server** – laver fotos/PDF'er om til MusicXML med [homr](https://github.com/liebharc/homr). Serveren gemmer ingen noder; sangene ligger kun på den enhed, der har importeret dem.
+
+Imaget bygges automatisk af GitHub Actions til `linux/arm64` (Raspberry Pi 5) og `linux/amd64` og ligger på `ghcr.io/koch-engineering/oncue`.
+
+---
+
+## Installation i Portainer (med automatisk opdatering)
+
+### Engangsopsætning på GitHub (første gang)
+Efter det første build skal imaget gøres offentligt, så Portainer kan hente det uden login:
+1. Åbn `https://github.com/orgs/KOCH-Engineering/packages` og tryk på pakken **oncue**.
+2. **Package settings** (nederst i højre side) → **Danger Zone** → **Change visibility** → **Public** → skriv `oncue` → bekræft.
+   (Er **Public** ikke muligt, så tillad offentlige pakker under `https://github.com/organizations/KOCH-Engineering/settings/packages`.)
+
+### Opret stacken
+1. Åbn Portainer: `https://<Pi-IP>:9443` → dit miljø (typisk **local**) → **Stacks** → **+ Add stack**
+2. **Name**: `oncue`
+3. **Build method**: **Repository**
+4. **Repository URL**: `https://github.com/KOCH-Engineering/oncue`
+5. **Repository reference**: `refs/heads/main`
+6. **Compose path**: `docker-compose.yml`
+7. Slå **GitOps updates** til:
+   - **Mechanism**: **Polling**
+   - **Fetch interval**: `5m`
+   - Slå **Re-pull image** til
+8. **Environment variables** → **+ Add an environment variable**:
+   - `ACCESS_CODE` = jeres orkesterkode
+   - `ONCUE_PORT` = `8090` (eller en anden ledig port)
+9. Tryk **Deploy the stack**.
+10. Under **Containers** skal `oncue` stå som **running**.
+
+### Sådan kommer opdateringer
+1. En ændring pushes til `main`.
+2. GitHub Actions bygger et nyt image (ca. 15–30 minutter) og skriver det nye image-tag ind i `docker-compose.yml`.
+3. Portainer opdager ændringen inden for 5 minutter, henter det nye image og genstarter containeren.
+
+Sangene på telefonerne bliver ikke berørt af opdateringer.
+
+---
+
+## Brug
+1. Åbn Safari på iPhone/iPad: `http://<Pi-IP>:8090`
+2. Læg den på hjemmeskærmen: **Del** → **Føj til hjemmeskærm** → **Tilføj**
+3. **📷 Ny sang** → vælg fotos eller en PDF (også fra Box/iCloud via Filer) → udfyld titel og stemme → skriv orkesterkoden → **Genkend noder**. En side tager ca. ½–3 minutter på en Pi 5.
+4. **✏️ Ret** → tryk på en takt for at rette pauselængde, taktart, optakt, eller indsætte/slette takter. Takter, hvor længden ikke passer, bliver listet øverst.
+5. Færdige MusicXML-filer: **📷 Ny sang** → **Åbn MusicXML-fil i stedet**.
+
+## Miljøvariabler
+| Variabel | Standard | Betydning |
+|---|---|---|
+| `ACCESS_CODE` | (tom = ingen kode) | Orkesterkode til OMR-serveren |
+| `ONCUE_PORT` | 8090 | Port på Pi'en |
+| `MAX_PAGES` | 12 | Højst sider pr. upload |
+| `MAX_SIDE` | 3600 | Større fotos bliver skaleret ned (px) |
+| `HOMR_TIMEOUT` | 1500 | Sekunder pr. side før opgivelse |
+| `JOB_TTL` | 3600 | Sekunder før et ikke-hentet job bliver slettet |
+
+## Godt at vide
+- homr bruger op til ca. 2 GB RAM, mens den genkender en side (grænse 3 GB i compose-filen).
+- Uden HTTPS virker alt undtagen offline-cache. Skal andre bruge appen hjemmefra, så sæt den bag HTTPS (f.eks. Cloudflare Tunnel eller Nginx Proxy Manager).
+- Noder er ophavsretligt beskyttede. OnCue deler ikke noder mellem brugere – hver musiker importerer sine egne stemmer.
+
+## Tredjepart
+- [homr](https://github.com/liebharc/homr) – optisk nodegenkendelse
+- [OpenSheetMusicDisplay](https://opensheetmusicdisplay.org/) – nodevisning
+- Trompetlyde fra MusyngKite General MIDI-soundfont via [midi-js-soundfonts](https://github.com/gleitz/midi-js-soundfonts)

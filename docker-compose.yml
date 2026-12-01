@@ -1,0 +1,18 @@
+# OnCue – Portainer stack (Git repository). Image is built by GitHub Actions.
+# The image tag below is updated automatically after every successful build,
+# so Portainer's automatic update (with "Re-pull image") deploys the new version.
+services:
+  oncue:
+    image: ghcr.io/koch-engineering/oncue:latest
+    container_name: oncue
+    restart: unless-stopped
+    ports:
+      - "${ONCUE_PORT:-8090}:8000"
+    environment:
+      ACCESS_CODE: "${ACCESS_CODE:-}"
+      MAX_PAGES: "${MAX_PAGES:-12}"
+      HOMR_TIMEOUT: "${HOMR_TIMEOUT:-1500}"
+    deploy:
+      resources:
+        limits:
+          memory: 3g
