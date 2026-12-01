@@ -216,7 +216,7 @@ def version():
     return {"build": os.environ.get("ONCUE_BUILD", "0"), "sha": sha, "short": sha[:7],
             "date": os.environ.get("ONCUE_BUILD_DATE", ""),
             "url": f"https://github.com/KOCH-Engineering/oncue/commit/{sha}" if sha != "dev" else "",
-            "update": upd, "latest": new[:7] if upd else "", "checked": bool(new), "box": bool(BOX_LINK)}
+            "update": upd, "latest": new[:7] if upd else "", "checked": bool(new), "box": bool(box_link())}
 
 
 @app.get("/api/ping")
@@ -293,7 +293,19 @@ def _public_host(host: str) -> bool:
 
 
 # ---------------------------------------------------------------- Box (shared folder, read-only)
-BOX_LINK = os.environ.get("BOX_LINK", "").strip()
+BOX_FILE = os.path.join(os.environ.get("DATA_DIR", "/data"), "box.json")
+
+
+def box_link() -> str:
+    """The shared Box folder: set by an admin in the app (kept in /data), or BOX_LINK in the environment."""
+    try:
+        with open(BOX_FILE) as f:
+            v = json.load(f).get("link", "")
+        if v:
+            return v
+    except Exception:
+        pass
+    return os.environ.get("BOX_LINK", "").strip()
 _box_cache: dict = {}
 _box_names: dict = {}
 
@@ -318,7 +330,7 @@ def _box_stream(html: str) -> dict:
 
 
 def _box_base():
-    m = re.match(r"(https://[\w.-]*box\.com)/s/([A-Za-z0-9]+)", BOX_LINK)
+    m = re.match(r"(https://[\w.-]*box\.com)/s/([A-Za-z0-9]+)", box_link())
     if not m:
         raise HTTPException(404, "Ingen Box-mappe sat op (BOX_LINK)")
     return m.group(1), m.group(2)
@@ -356,6 +368,20 @@ def box_list(folder: str = "", x_access_code: str | None = Header(None)):
         out["keys"] = sorted(sf.keys())  # helps if Box changes its page format
     _box_cache[key] = (time.time(), out)
     return out
+
+
+@app.post("/api/box/config")
+def box_config(body: dict = Body(...), x_admin_code: str | None = Header(None)):
+    """Admin: set (or clear) the orchestra's shared Box folder link."""
+    _check_admin_share(x_admin_code)
+    link = str(body.get("link", "")).strip()
+    if link and not re.match(r"https://[\w.-]*box\.com/s/[A-Za-z0-9]+/?$", link):
+        raise HTTPException(400, "Det ligner ikke et delt Box-link (https://app.box.com/s/…)")
+    os.makedirs(os.path.dirname(BOX_FILE), exist_ok=True)
+    with open(BOX_FILE, "w") as f:
+        json.dump({"link": link.rstrip("/")}, f)
+    _box_cache.clear()
+    return {"ok": True, "box": bool(link)}
 
 
 @app.get("/api/box/file")

@@ -140,11 +140,16 @@ header.folded #settings{display:none}
     <label class="srcbtn">📄<b>PDF / filer</b><span>PC, Filer-appen, Box, iCloud</span><input type="file" id="impFiles" accept="application/pdf,image/*" multiple></label>
   </div>
   <div class="urlrow"><input id="impUrl" inputmode="url" autocomplete="off" placeholder="🔗 Delingslink fra Box, Dropbox, Google Drive eller OneDrive"><button id="impUrlGo">Hent</button></div>
-  <p id="boxRow" hidden><button id="boxOpen">📦 Orkestrets Box</button> <span class="small">Bladr i orkestrets nodearkiv og vælg en PDF</span></p>
+  <p id="boxRow"><button id="boxOpen">📦 Orkestrets Box</button> <span class="small" id="boxHint">Bladr i orkestrets nodearkiv og vælg en PDF</span></p>
   <div id="boxP" class="pick" hidden><div class="pickhd"><b>📦 Orkestrets Box</b><span style="flex:1"></span><button id="boxClose">Luk</button></div>
     <div id="boxCrumbs" class="small" style="margin:6px 0"></div>
     <input id="boxFilter" placeholder="🔎 Søg i mappen, f.eks. Christmas eller Trumpet" autocomplete="off" style="width:100%;box-sizing:border-box">
-    <div id="boxList" class="boxlist"></div></div>
+    <div id="boxList" class="boxlist"></div>
+    <details id="boxAdm" style="margin-top:10px"><summary class="small">Admin: sæt orkestrets Box-link</summary>
+      <div class="grid"><label class="blk">Delt Box-link til mappen <input id="boxLinkIn" placeholder="https://app.box.com/s/…" autocomplete="off"></label>
+      <label class="blk">Admin-kode <input id="boxAdmCode" type="password" autocomplete="off"></label></div>
+      <p><button id="boxLinkSave">Gem link</button> <span id="boxLinkSt" class="small"></span></p>
+      <p class="small">Linket gemmes kun på orkestrets server – ikke på GitHub. Mappen skal være delt med "People with the link" / "Can view and download".</p></details></div>
   <div id="impDrop" class="drop">Træk filer hertil – eller indsæt et skærmbillede med Ctrl+V</div>
   <div id="impList" class="thumbs"></div>
   <div id="pdfPick" class="pick" hidden><div class="pickhd"><b id="pickName"></b> <span id="pickCnt" class="small"></span>
@@ -682,7 +687,7 @@ async function loadPdfThumbs(e){ try{ const fd=new FormData(); fd.append('file',
   catch(err){ e.err=err.message; drawPages(); setStatus('⚠️ Kunne ikke vise siderne i '+e.f.name+': '+err.message+(/kode/i.test(err.message)?' – udfyld orkesterkoden og vælg filen igen.':''),true); } }
 // ---- the orchestra's shared Box folder (read-only, via the server)
 let boxStack=[{id:'',name:'Nodearkiv'}], boxItems=[];
-fetch('api/version',{cache:'no-store'}).then(r=>r.json()).then(v=>{ if(v.box) $('boxRow').hidden=false; }).catch(()=>{});
+let boxOn=false; fetch('api/version',{cache:'no-store'}).then(r=>r.json()).then(v=>{ boxOn=!!v.box; if(!boxOn) $('boxHint').textContent='Ikke sat op endnu – en admin kan indsætte orkestrets Box-link'; }).catch(()=>{});
 async function boxLoad(){ const cur=boxStack[boxStack.length-1]; $('boxList').innerHTML='<div class="small">Henter…</div>'; $('boxFilter').value='';
   $('boxCrumbs').innerHTML=''; boxStack.forEach((c,i)=>{ const a=document.createElement('a'); a.href='#'; a.textContent=c.name; a.onclick=ev=>{ ev.preventDefault(); boxStack=boxStack.slice(0,i+1); boxLoad(); };
     if(i) $('boxCrumbs').append(' › '); $('boxCrumbs').appendChild(a); });
@@ -705,7 +710,14 @@ function boxDraw(){ const q=$('boxFilter').value.trim().toLowerCase(), L=$('boxL
         addPages([new File([b],it.name,{type:b.type})]); setStatus('✅ Hentet fra Box: '+it.name); }
       catch(e){ setStatus('⚠️ Box: '+e.message,true); } };
     L.appendChild(d); } }
-$('boxOpen').onclick=()=>{ try{ localStorage.setItem('na_code',$('code').value.trim()); }catch(e){} $('boxP').hidden=false; boxLoad(); };
+$('boxOpen').onclick=()=>{ try{ localStorage.setItem('na_code',$('code').value.trim()); }catch(e){} $('boxP').hidden=false;
+  if(boxOn) boxLoad(); else { $('boxList').innerHTML='<div class="small">Orkestrets Box er ikke sat op endnu.</div>'; $('boxAdm').open=true; } };
+$('boxLinkSave').onclick=async()=>{ $('boxLinkSt').textContent='Gemmer…';
+  try{ const r=await fetch('api/box/config',{method:'POST',headers:{'Content-Type':'application/json','X-Admin-Code':$('boxAdmCode').value.trim()},body:JSON.stringify({link:$('boxLinkIn').value.trim()})});
+    if(!r.ok) throw new Error((await r.json().catch(()=>({detail:r.statusText}))).detail);
+    const j=await r.json(); boxOn=j.box; $('boxLinkSt').textContent=j.box?'✅ Gemt':'✅ Box slået fra'; $('boxHint').textContent='Bladr i orkestrets nodearkiv og vælg en PDF';
+    if(j.box){ $('boxAdm').open=false; boxStack=[boxStack[0]]; boxLoad(); } }
+  catch(e){ $('boxLinkSt').textContent='⚠️ '+e.message; } };
 $('boxClose').onclick=()=>{ $('boxP').hidden=true; };
 $('boxFilter').addEventListener('input',boxDraw);
 let pickE=null;
