@@ -1,4 +1,4 @@
-<p align="center"><img src="app/static/logo.svg" width="160" alt="OnCue logo"></p>
+<p align="center"><img src="app/static/oncue-logo.svg" width="160" alt="OnCue logo"></p>
 
 # OnCue
 
