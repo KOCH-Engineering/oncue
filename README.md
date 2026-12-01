@@ -1,3 +1,5 @@
+<p align="center"><img src="app/static/logo.svg" width="160" alt="OnCue logo"></p>
+
 # OnCue
 
 **Øv din stemme – og kom ind på det rigtige tidspunkt.**

@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#cf7d2e"/><stop offset="1" stop-color="#8f4710"/>
+    </linearGradient>
+    <clipPath id="lens"><circle cx="206" cy="190" r="104"/></clipPath>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <!-- the sheet: staff lines running across -->
+  <g stroke="#fff" stroke-opacity=".25" stroke-width="6" stroke-linecap="round">
+    <line x1="36" y1="138" x2="476" y2="138"/><line x1="36" y1="164" x2="476" y2="164"/>
+    <line x1="36" y1="190" x2="476" y2="190"/><line x1="36" y1="216" x2="476" y2="216"/>
+    <line x1="36" y1="242" x2="476" y2="242"/>
+  </g>
+  <!-- lens -->
+  <circle cx="206" cy="190" r="104" fill="#fffaf3"/>
+  <g clip-path="url(#lens)">
+    <g stroke="#2b2b2b" stroke-width="4.5">
+      <line x1="90" y1="138" x2="330" y2="138"/><line x1="90" y1="164" x2="330" y2="164"/>
+      <line x1="90" y1="190" x2="330" y2="190"/><line x1="90" y1="216" x2="330" y2="216"/>
+      <line x1="90" y1="242" x2="330" y2="242"/>
+    </g>
+    <g fill="#1d1d1f">
+      <ellipse cx="168" cy="229" rx="21" ry="15" transform="rotate(-22 168 229)"/>
+      <ellipse cx="246" cy="203" rx="21" ry="15" transform="rotate(-22 246 203)"/>
+      <rect x="183" y="120" width="8" height="108"/>
+      <rect x="261" y="94" width="8" height="108"/>
+      <polygon points="183,120 269,94 269,117 183,143"/>
+    </g>
+    <!-- OCR scan beam -->
+    <rect x="90" y="150" width="240" height="26" fill="#2bb8ff" opacity=".13"/>
+    <rect x="90" y="173" width="240" height="5" fill="#2bb8ff"/>
+  </g>
+  <!-- OCR corner brackets -->
+  <g fill="none" stroke="#2bb8ff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M150 134 v-18 h18"/><path d="M244 116 h18 v18"/>
+    <path d="M150 246 v18 h18"/><path d="M244 264 h18 v-18"/>
+  </g>
+  <!-- rim + handle -->
+  <circle cx="206" cy="190" r="104" fill="none" stroke="#fff" stroke-width="20"/>
+  <line x1="282" y1="266" x2="352" y2="336" stroke="#fff" stroke-width="34" stroke-linecap="round"/>
+  <!-- wordmark -->
+  <text x="93.8" y="452" font-family="DejaVu Sans" font-weight="700" font-size="88" fill="#fff">On</text><text x="231.3" y="452" font-family="DejaVu Sans" font-weight="700" font-size="88" fill="#8fdcff">Cue</text>
+</svg>
