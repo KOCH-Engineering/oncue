@@ -42,6 +42,16 @@ input[type=number]{width:64px}
 .drop{border:2px dashed #cfd8ea;border-radius:12px;padding:10px;text-align:center;color:var(--muted);font-size:14px;margin:8px 0}
 .drop.on{border-color:var(--acc);background:#eef4ff}
 @media (hover:none){.drop{display:none}}
+.pick{border:1px solid #cfd8ea;border-radius:12px;padding:10px;margin:8px 0;background:#f8faff}
+.pickhd{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.pickgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(440px,100%),1fr));gap:10px;max-height:70vh;overflow:auto;padding:2px}
+.pg .zoom{position:absolute;top:4px;right:4px;font-size:13px;padding:2px 8px}
+#pgBig{position:fixed;inset:0;background:#000c;z-index:50;display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:20px}
+#pgBig img{max-width:min(900px,100%);background:#fff}
+.pg{position:relative;border:2px solid #ddd;border-radius:6px;background:#fff;cursor:pointer;padding:2px}
+.pg img{width:100%;display:block}.pg.on{border-color:var(--acc);box-shadow:0 0 0 2px #1f5fc433}
+.pg i{position:absolute;top:4px;left:4px;background:#fff;border:1px solid #999;border-radius:10px;padding:0 6px;font-style:normal;font-size:12px}
+.pg.on i{background:var(--acc);color:#fff;border-color:var(--acc)}
 .thumbs{display:flex;flex-wrap:wrap;gap:10px;margin:8px 0}
 .thumb{width:104px;border:1px solid #ddd;border-radius:8px;background:#fafafa;padding:4px;font-size:11px;text-align:center}
 .thumb .pv{height:120px;display:flex;align-items:center;justify-content:center;overflow:hidden;font-size:40px;background:#fff;border-radius:4px}
@@ -129,6 +139,9 @@ header.folded #settings{display:none}
   <div class="urlrow"><input id="impUrl" inputmode="url" autocomplete="off" placeholder="🔗 Delingslink fra Box, Dropbox, Google Drive eller OneDrive"><button id="impUrlGo">Hent</button></div>
   <div id="impDrop" class="drop">Træk filer hertil – eller indsæt et skærmbillede med Ctrl+V</div>
   <div id="impList" class="thumbs"></div>
+  <div id="pdfPick" class="pick" hidden><div class="pickhd"><b id="pickName"></b> <span id="pickCnt" class="small"></span>
+    <span style="flex:1"></span><button id="pickAll">Alle</button><button id="pickNone">Ingen</button><button id="pickOk" class="primary">Færdig</button></div>
+    <p class="small">Toppen af hver side vises stort, så du kan læse titel og stemme. Tryk på de sider, der har din stemme – rækkefølgen er den, du trykker i. 🔍 viser hele siden.</p><div id="pickGrid" class="pickgrid"></div></div>
   <div class="grid"><label class="blk">Titel <input id="impTitle" placeholder="f.eks. Ox and Donkey Blues"></label>
   <label class="blk">Instrument <select id="impInstr"></select></label>
   <label class="blk">Stemme <select id="impVoice"></select></label>
@@ -650,17 +663,35 @@ $('btnMusicXml').onclick=()=>$('file').click();
 // ---- import sources: camera, photos, files, share link, drag & drop, paste
 let PAGES=[];
 function addPages(list){ for(const f of list){ if(!f) continue; if(!/^image\/|pdf$/.test(f.type)&&!/\.(pdf|jpe?g|png|heic|webp)$/i.test(f.name)) { setStatus('⚠️ '+f.name+' er hverken et billede eller en PDF',true); continue; }
-    PAGES.push({f,url:f.type.startsWith('image/')?URL.createObjectURL(f):null}); }
+    const e={f,url:f.type.startsWith('image/')?URL.createObjectURL(f):null}; PAGES.push(e); if(!e.url) loadPdfThumbs(e); }
   if(!$('impTitle').value&&PAGES.length) $('impTitle').value=PAGES[0].f.name.replace(/\.[^.]+$/,'').replace(/[_-]+/g,' ').replace(/^(IMG|Screenshot|Skærmbillede|image)\b.*$/i,'').trim();
   drawPages(); }
+async function loadPdfThumbs(e){ try{ const fd=new FormData(); fd.append('file',e.f,e.f.name);
+    const r=await fetch('api/pdfthumbs',{method:'POST',body:fd,headers:{'X-Access-Code':$('code').value.trim()}});
+    if(!r.ok) throw new Error((await r.json().catch(()=>({detail:r.statusText}))).detail);
+    const j=await r.json(); e.thumbs=j.thumbs; e.heads=j.heads||j.thumbs; e.n=j.pages; e.sel=j.pages<=3?[...Array(j.pages).keys()].map(i=>i+1):[];
+    drawPages(); if(j.pages>3) openPick(e); }
+  catch(err){ e.err=err.message; drawPages(); setStatus('⚠️ Kunne ikke vise siderne i '+e.f.name+': '+err.message+(/kode/i.test(err.message)?' – udfyld orkesterkoden og vælg filen igen.':''),true); } }
+let pickE=null;
+function openPick(e){ pickE=e; $('pdfPick').hidden=false; $('pickName').textContent=e.f.name; drawPick(); $('pdfPick').scrollIntoView({behavior:'smooth',block:'start'}); }
+function drawPick(){ const e=pickE, G=$('pickGrid'); G.innerHTML=''; $('pickCnt').textContent=e.sel.length+' af '+e.n+' sider valgt';
+  e.thumbs.forEach((src,i)=>{ const d=document.createElement('div'), k=e.sel.indexOf(i+1); d.className='pg'+(k>=0?' on':'');
+    d.innerHTML='<img alt=""><i></i><button class="zoom" title="Vis hele siden">🔍</button>'; d.querySelector('img').src=e.heads[i]; d.querySelector('i').textContent=k>=0?'✓ '+(k+1)+' · side '+(i+1):'side '+(i+1);
+    d.querySelector('.zoom').onclick=ev=>{ ev.stopPropagation(); const o=document.createElement('div'); o.id='pgBig'; o.innerHTML='<img alt="">'; o.querySelector('img').src=src; o.onclick=()=>o.remove(); document.body.appendChild(o); };
+    d.onclick=()=>{ const j=e.sel.indexOf(i+1); j>=0?e.sel.splice(j,1):e.sel.push(i+1); drawPick(); drawPages(); }; G.appendChild(d); }); }
+$('pickAll').onclick=()=>{ pickE.sel=[...Array(pickE.n).keys()].map(i=>i+1); drawPick(); drawPages(); };
+$('pickNone').onclick=()=>{ pickE.sel=[]; drawPick(); drawPages(); };
+$('pickOk').onclick=()=>{ $('pdfPick').hidden=true; pickE=null; drawPages(); };
 function drawPages(){ const L=$('impList'); L.innerHTML='';
   PAGES.forEach((p,i)=>{ const d=document.createElement('div'); d.className='thumb';
-    d.innerHTML='<div class="pv">'+(p.url?'<img alt="">':'📄')+'</div><div class="nm"></div><button title="Flyt frem">◀</button><button title="Fjern">✕</button><button title="Flyt tilbage">▶</button>';
-    if(p.url) d.querySelector('img').src=p.url; d.querySelector('.nm').textContent=(i+1)+'. '+p.f.name;
+    const src=p.url||(p.thumbs&&p.sel&&p.sel.length?p.thumbs[p.sel[0]-1]:null);
+    d.innerHTML='<div class="pv">'+(src?'<img alt="">':'📄')+'</div><div class="nm"></div>'+(p.thumbs?'<div class="nm"><a href="#">Vælg sider</a></div>':'')+'<button title="Flyt frem">◀</button><button title="Fjern">✕</button><button title="Flyt tilbage">▶</button>';
+    if(src) d.querySelector('img').src=src; d.querySelector('.nm').textContent=(i+1)+'. '+p.f.name+(p.thumbs?' ('+(p.sel.length===p.n?'alle '+p.n:p.sel.length+' af '+p.n)+' s.)':p.url?'':p.err?' ⚠️':' …');
+    if(p.thumbs) d.querySelector('a').onclick=ev=>{ ev.preventDefault(); openPick(p); };
     const [l,x,r]=d.querySelectorAll('button');
     l.onclick=()=>{ if(i){ [PAGES[i-1],PAGES[i]]=[PAGES[i],PAGES[i-1]]; drawPages(); } };
     r.onclick=()=>{ if(i<PAGES.length-1){ [PAGES[i+1],PAGES[i]]=[PAGES[i],PAGES[i+1]]; drawPages(); } };
-    x.onclick=()=>{ if(p.url) URL.revokeObjectURL(p.url); PAGES.splice(i,1); drawPages(); };
+    x.onclick=()=>{ if(p.url) URL.revokeObjectURL(p.url); PAGES.splice(i,1); if(pickE===p){ $('pdfPick').hidden=true; pickE=null; } drawPages(); };
     L.appendChild(d); }); }
 for(const id of ['impCam','impPics','impFiles']) $(id).addEventListener('change',e=>{ addPages([...e.target.files]); e.target.value=''; });
 $('impUrlGo').onclick=async()=>{ const u=$('impUrl').value.trim(); if(!u) return;
@@ -680,9 +711,10 @@ $('impUrl').addEventListener('keydown',e=>{ if(e.key==='Enter') $('impUrlGo').cl
 document.addEventListener('paste',e=>{ if($('imp').hidden) return; const fs=[...(e.clipboardData?.items||[])].filter(i=>i.kind==='file').map(i=>i.getAsFile());
   if(!fs.length) return; e.preventDefault(); addPages(fs.map((f,i)=>new File([f],'Skærmbillede '+(PAGES.length+i+1)+'.png',{type:f.type||'image/png'}))); });
 $('impGo').onclick=async()=>{
-  const files=PAGES.map(p=>p.f); if(!files.length) return setStatus('Vælg mindst én side: foto, PDF eller et link.',true);
+  const use=PAGES.filter(p=>!p.thumbs||p.sel.length); const files=use.map(p=>p.f); if(!files.length) return setStatus('Vælg mindst én side: foto, PDF eller et link.',true);
+  const nPages=use.reduce((a,p)=>a+(p.thumbs?p.sel.length:1),0); if(nPages>12) return setStatus('⚠️ '+nPages+' sider valgt – vælg højst 12 sider til ét nummer.',true);
   try{ localStorage.setItem('na_code',$('code').value.trim()); }catch(e){}
-  const fd=new FormData(); files.forEach(f=>fd.append('files',f,f.name));
+  const fd=new FormData(); files.forEach(f=>fd.append('files',f,f.name)); fd.append('sel',JSON.stringify(use.map(p=>p.thumbs?p.sel.join(','):'')));
   fd.append('title',$('impTitle').value); fd.append('part',(vVal($('impVoice'))?vVal($('impVoice'))+' ':'')+$('impInstr').value); fd.append('tempo',$('impTempo').value);
   $('impGo').disabled=true; setStatus('Sender '+files.length+' fil(er)…');
   try{
@@ -702,7 +734,7 @@ $('impGo').onclick=async()=>{
         await DB.put(s); await refreshLib(s.id); await openSong(s.id);
         const notes=(j.info&&j.info.notes||[]).join(' · ');
         setStatus('✅ Færdig. Tjek takttallene mod arket, og ret med ✏️ hvis noget ikke passer.'+(notes?' ('+notes+')':''));
-        PAGES.forEach(p=>p.url&&URL.revokeObjectURL(p.url)); PAGES=[]; drawPages();
+        PAGES.forEach(p=>p.url&&URL.revokeObjectURL(p.url)); PAGES=[]; $('pdfPick').hidden=true; pickE=null; drawPages();
         $('imp').hidden=true; setEdit(true); break; }
     }
   }catch(e){ setStatus('⚠️ '+e.message,true); }

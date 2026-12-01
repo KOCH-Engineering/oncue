@@ -6,7 +6,7 @@ er hentet (eller efter JOB_TTL sekunder). Biblioteket ligger på brugerens enhed
 
 KOCH Engineering, Henrik J. Koch, Denmark
 """
-import os, re, io, uuid, time, shutil, threading, queue, subprocess, tempfile
+import os, re, io, json, uuid, time, shutil, threading, queue, subprocess, tempfile
 import xml.etree.ElementTree as ET
 from fastapi import FastAPI, UploadFile, File, Form, Header, HTTPException, Body
 from fastapi.responses import FileResponse, JSONResponse, Response
@@ -35,14 +35,14 @@ def check_code(code: str | None):
 
 
 # ---------------------------------------------------------------- pages
-def to_pages(name: str, data: bytes, outdir: str, start: int) -> list[str]:
-    """Turn an upload (image or PDF) into PNG page files."""
+def to_pages(name: str, data: bytes, outdir: str, start: int, only: list[int] | None = None) -> list[str]:
+    """Turn an upload (image or PDF) into PNG page files. `only`: 1-based PDF page numbers to use, in that order."""
     from PIL import Image, ImageOps
     pages = []
     if name.lower().endswith(".pdf") or data[:4] == b"%PDF":
         import pypdfium2 as pdfium
         pdf = pdfium.PdfDocument(data)
-        for i in range(len(pdf)):
+        for i in ([k - 1 for k in only if 0 < k <= len(pdf)] if only else range(len(pdf))):
             img = pdf[i].render(scale=250 / 72).to_pil()
             p = os.path.join(outdir, f"page{start + len(pages):03d}.png")
             img.convert("RGB").save(p)
@@ -145,8 +145,10 @@ def run_job(jid: str):
     d = job["dir"]
     try:
         pages = []
-        for name, data in job.pop("uploads"):
-            pages += to_pages(name, data, d, len(pages))
+        sel = job.pop("sel", None) or []
+        for i, (name, data) in enumerate(job.pop("uploads")):
+            only = [int(x) for x in (sel[i] if i < len(sel) else "").split(",") if x.strip().isdigit()]
+            pages += to_pages(name, data, d, len(pages), only or None)
             if len(pages) > MAX_PAGES:
                 raise RuntimeError(f"For mange sider (højst {MAX_PAGES})")
         job["pages"] = len(pages)
@@ -223,9 +225,32 @@ def ping(x_access_code: str | None = Header(None)):
     return {"ok": True, "queue": work.qsize()}
 
 
+@app.post("/api/pdfthumbs")
+async def pdf_thumbs(file: UploadFile = File(...), x_access_code: str | None = Header(None)):
+    """Small previews of every page in a PDF, so the user can pick only the pages with their part."""
+    import base64, pypdfium2 as pdfium
+    check_code(x_access_code)
+    data = await file.read()
+    try:
+        pdf = pdfium.PdfDocument(data)
+    except Exception:
+        raise HTTPException(400, "Kunne ikke læse PDF'en")
+    out = []
+    heads = []
+    enc = lambda im, q: "data:image/jpeg;base64," + base64.b64encode((lambda b: (im.save(b, "JPEG", quality=q), b)[1])(io.BytesIO()).getvalue()).decode()
+    for i in range(min(len(pdf), 300)):
+        pg = pdf[i]; w = pg.get_width() or 600
+        img = pg.render(scale=900 / w).to_pil().convert("L")   # 900 px wide, greyscale
+        # the top of the page, where title and part name ("Trumpet 3") are – big enough to read
+        heads.append(enc(img.crop((0, 0, img.width, int(img.height * 0.2))), 70))
+        full = img.copy(); full.thumbnail((700, 1000))
+        out.append(enc(full, 60))
+    return {"pages": len(pdf), "thumbs": out, "heads": heads, "max": MAX_PAGES}
+
+
 @app.post("/api/convert")
 async def convert(files: list[UploadFile] = File(...), title: str = Form(""), part: str = Form(""),
-                  tempo: str = Form(""), x_access_code: str | None = Header(None)):
+                  tempo: str = Form(""), sel: str = Form(""), x_access_code: str | None = Header(None)):
     check_code(x_access_code)
     if not files:
         raise HTTPException(400, "Ingen filer")
@@ -234,7 +259,8 @@ async def convert(files: list[UploadFile] = File(...), title: str = Form(""), pa
     t = int(tempo) if re.fullmatch(r"\d{2,3}", tempo or "") else None
     with lock:
         jobs[jid] = {"t": time.time(), "state": "queued", "msg": "I kø…", "dir": tempfile.mkdtemp(prefix="omr_"),
-                     "uploads": ups, "title": title.strip(), "part": part.strip(), "tempo": t}
+                     "uploads": ups, "title": title.strip(), "part": part.strip(), "tempo": t,
+                     "sel": (json.loads(sel) if sel.startswith("[") else [])}
     work.put(jid)
     return {"id": jid, "ahead": work.qsize() - 1}
 
