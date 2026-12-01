@@ -138,7 +138,7 @@ header.folded #settings{display:none}
   <label><input type="checkbox" id="cues" checked> Spil små noder (stik/forslag)</label>
   <label>Ventilgreb <select id="fing"><option value="off">Fra</option><option value="circ">Cirkler</option><option value="num">Tal</option></select></label>
   <label>Stemning <select id="tr"><option value="-2" selected>B♭-trompet / kornet / klarinet</option><option value="-14">B♭ tenorsax / baryton (TC)</option><option value="-9">E♭ altsax / althorn</option><option value="-21">E♭ barytonsax</option><option value="3">E♭ klarinet / E♭ kornet</option><option value="-7">F horn</option><option value="0">C – fløjte / obo / C-trompet / basun / tuba (klingende)</option><option value="12">Piccolofløjte (klinger 8va)</option></select></label>
-  <label>Klang <select id="snd"><option value="tp" selected>Trompet</option><option value="fl">Fløjte</option><option value="cl">Klarinet</option><option value="as">Altsax</option><option value="ts">Tenorsax</option><option value="hn">Horn / althorn</option><option value="tb">Basun</option><option value="syn">Syntetisk</option></select></label>
+  <label>Klang <select id="snd"><option value="tp" selected>Trompet</option><option value="fl">Fløjte</option><option value="cl">Klarinet</option><option value="as">Altsax</option><option value="ts">Tenorsax</option><option value="hn">Horn / althorn</option><option value="tb">Basun</option><option value="perc">Slagtøj (rytme)</option><option value="syn">Syntetisk</option></select></label>
   <span id="sndInfo" style="font-size:13px;color:var(--muted)"></span>
   <label><input type="checkbox" id="count" checked> Indtælling</label>
   <label>🎺 Lydstyrke <input type="range" id="vTp" min="0" max="150" value="100"></label>
@@ -209,6 +209,7 @@ header.folded #settings{display:none}
       • På din telefon/iPad: 👤 Profil → <i>Har du allerede en kode?</i> → skriv koden.<br>
       • Får du ny telefon eller rydder browseren, får du alt tilbage med koden.<br>
       • Har du glemt den, kan orkestrets admin finde den for dig.</div>
+    <p id="pmAdm" class="small" hidden>🛠️ Du er admin i OnCue – admin-funktionerne virker med din egen kode (admin-koden er ikke nødvendig).</p>
     <p>Din personlige kode: <b id="pmCode" style="font-size:22px;letter-spacing:3px"></b> <span class="small">– skriv den ned. Brug den til at åbne din profil på en anden telefon eller iPad.</span>
       <button id="pmQr">📱 Vis QR-kode</button></p>
     <div id="pmQrBox" class="welcome" hidden style="text-align:center"><div id="pmQrImg"></div>
@@ -238,6 +239,7 @@ header.folded #settings{display:none}
       <label class="blk wide">E-mail <input id="auEmail" type="email"></label>
       <label class="blk">Instrument <select id="auInstr"></select></label><label class="blk">Stemme <select id="auVoice"></select></label>
       <label class="blk">Telefon <input id="auPhone"></label><label class="blk">Note <input id="auNote"></label></div>
+      <p><label><input type="checkbox" id="auAdmin"> 🛠️ Admin – må rette delte stemmer, lægge sange i lageret, sende sange og administrere brugere (med sin egen kode)</label></p>
       <p><button id="auSave" class="primary">Gem profil</button> <button id="auDel">Slet bruger</button> <span id="auSt" class="small"></span></p>
       <p class="small" style="margin-bottom:4px">Brugerens sange:</p><div id="auSongs" class="boxlist"></div>
       <h2 style="margin-top:12px">Giv brugeren en sang</h2>
@@ -531,6 +533,15 @@ function prepSamples(c,j,midis){ let fail=0; const B=buf[c]||(buf[c]={}), keys=O
     catch(err){ fail++; window.__sfErr=err.message; } }
   return fail; }
 let curBuf={};
+// percussion parts: an unpitched hit per note (higher staff positions sound brighter: snare/tom/cymbal-ish)
+let noiseBuf=null;
+function drum(midi,t0,dur,acc){ if(!noiseBuf){ noiseBuf=ac.createBuffer(1,ac.sampleRate*0.6,ac.sampleRate); const d=noiseBuf.getChannelData(0); for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1; }
+  const s=ac.createBufferSource(), f=ac.createBiquadFilter(), g=ac.createGain(), hi=midi>=76, lo=midi<=62;
+  s.buffer=noiseBuf; f.type=hi?'highpass':'bandpass'; f.frequency.value=hi?6000:lo?180:1800; f.Q.value=lo?2:0.8;
+  const len=hi?Math.min(0.5,Math.max(0.15,dur)):lo?0.25:0.12, pk=(acc?0.9:0.55)*(lo?1.4:1);
+  g.gain.setValueAtTime(0.0001,t0); g.gain.exponentialRampToValueAtTime(pk,t0+0.004); g.gain.exponentialRampToValueAtTime(0.001,t0+len);
+  s.connect(f); f.connect(g); g.connect(master); s.start(t0); s.stop(t0+len+0.05);
+  if(lo){ const o=ac.createOscillator(), og=ac.createGain(); o.frequency.setValueAtTime(110,t0); o.frequency.exponentialRampToValueAtTime(50,t0+0.18); og.gain.setValueAtTime(pk*0.8,t0); og.gain.exponentialRampToValueAtTime(0.001,t0+0.22); o.connect(og); og.connect(master); o.start(t0); o.stop(t0+0.25); } }
 function trumpet(midi,t0,dur,acc){ const e=curBuf[midi]; if(!e) return horn(midi,t0,dur,acc);
   const s=ac.createBufferSource(), g=ac.createGain(); s.buffer=e.b; s.playbackRate.value=e.rate; s.connect(g); g.connect(master);
   const end=t0+Math.max(0.08,dur*0.95);
@@ -572,14 +583,14 @@ let playGen=0; // each call to play() gets a number; an older call still waiting
 async function play(startAt,noCount,quick,atBeat){
   dlog('play(fra='+startAt+(noCount?' ingen-indtælling':'')+(quick?' hurtig':'')+(atBeat?' slag='+(+atBeat).toFixed(2):'')+' tempo='+tempo.value+')');
   stop(); const gen=++playGen; ctx(); playing=true; pausedAt=null; playIcon(true); showStartBtn(null); if(pickNum!==+(startAt??from.value)&&!(atBeat>0)) { boxAt('barPick',null); pickNum=null; }
-  const sc=document.getElementById('snd').value, useS=sc!=='syn';
+  const sc=document.getElementById('snd').value, useS=sc!=='syn'&&sc!=='perc';
   if(useS){ pos.textContent='♪…';
     try{ const j=await loadSF(sc); if(!playing||gen!==playGen) return;
       const f=prepSamples(sc,j,S.notes.map(n=>n.midi+(+document.getElementById('tr').value))); curBuf=buf[sc];
       sndInfo.textContent=f?'⚠️ '+f+' toner uden for instrumentets område':''; }
     catch(e){ curBuf={}; sndInfo.textContent='⚠️ '+SND_NAME[sc]+'-lyd kunne ikke hentes ('+e.message+') – spiller syntetisk'; }
     if(!playing||gen!==playGen) return; }
-  const voice=useS?trumpet:horn;
+  const voice=sc==='perc'?drum:useS?trumpet:horn;
   const bpm=+tempo.value, spq=60/bpm, tr=+document.getElementById('tr').value; tempo.dataset.playing=bpm;
   const a=Math.max(S.first,+(startAt??from.value)), b=Math.min(S.last,Math.max(a,+to.value));
   // selected pause series collapse to their last bar (as lead-in)
@@ -783,7 +794,7 @@ function applySettings(s){ const st=(s&&s.settings)||{};
   $('tr').value=st.tr!=null?st.tr:trOf(s);
   $('snd').value=st.snd||mySnd(s); }
 function mySnd(s){ const me=ME.get(); return sndOf(me.instr?{instr:me.instr}:s); }
-function sndOf(s){ return {'Fløjte':'fl','Piccolofløjte':'fl','Obo':'cl','Klarinet':'cl','Basklarinet':'cl','Altsax':'as','Tenorsax':'ts','Barytonsax':'ts','Horn':'hn','Basun':'tb','Euphonium':'tb','Tuba':'tb'}[instrOf(s||{})]||'tp'; }
+function sndOf(s){ return {'Fløjte':'fl','Piccolofløjte':'fl','Obo':'cl','Klarinet':'cl','Basklarinet':'cl','Altsax':'as','Tenorsax':'ts','Barytonsax':'ts','Horn':'hn','Basun':'tb','Euphonium':'tb','Tuba':'tb','Slagtøj':'perc'}[instrOf(s||{})]||'tp'; }
 function trOf(s){ const t=INSTR.find(x=>x[0]===instrOf(s||{})); return t?t[1]:-2; }
 function hasValves(){ let n='Trompet'; try{ const s=LIB.find(x=>x.id===curId); if(s) n=instrOf(s); }catch(e){} return ['Trompet','Kornet','Flygelhorn','Andet'].includes(n); }
 // ---- other parts as cue notes in my rest bars
@@ -932,7 +943,9 @@ for(const [i,v] of [['pnInstr','pnVoice'],['pmInstr','pmVoice'],['auInstr','auVo
 async function api(path,opt={}){ const r=await fetch('api/'+path,{...opt,headers:{'Content-Type':'application/json',...(opt.headers||{})}});
   const j=await r.json().catch(()=>({})); if(!r.ok) throw new Error(j.detail||r.statusText); return j; }
 const meApi=(path,opt={})=>api(path,{...opt,headers:{...(opt.headers||{}),'X-User-Code':UC.get()}});
-const admApi=async(path,opt={})=>{ const j=await api(path,{...opt,headers:{...(opt.headers||{}),'X-Admin-Code':$('admCode').value.trim()}}); ADM.set(); return j; };
+// admin access: the admin code, or – for a profile the admin has made an admin – the member's own code
+function adminKey(v){ v=(v||'').trim(); if(v) return v; let me=false; try{ me=localStorage.getItem('oncue_isadm')==='1'; }catch(e){} return me&&UC.get()?'user:'+UC.get():''; }
+const admApi=async(path,opt={})=>{ const j=await api(path,{...opt,headers:{...(opt.headers||{}),'X-Admin-Code':adminKey($('admCode').value)}}); ADM.set(); return j; };
 function profileToDevice(u){ ME.set({instr:u.instr||'',voice:u.voice||'',only:ME.get().only}); applyMe(); }
 async function userSync(silent){ if(!UC.get()) return; const st=$('pmSt');
   try{ const u=await meApi('me'); profileToDevice(u); drawMe(u); let n=0;
@@ -942,7 +955,7 @@ async function userSync(silent){ if(!UC.get()) return; const st=$('pmSt');
     if(n){ await refreshLib(curId); pos.textContent=n+' ny'+(n>1?'e':'')+' sang'+(n>1?'e':'')+' fra din profil'; }
     if(!silent) st.textContent=n?'✅ '+n+' ny/opdateret':'✅ Du har alle dine sange'; }
   catch(e){ if(!silent) st.textContent='⚠️ '+e.message; if(/Ukendt brugerkode/.test(e.message)){ UC.set(''); drawMe(null); } } }
-function drawMe(u){ $('profNew').hidden=!!u; $('profMe').hidden=!u; if(!u) return;
+function drawMe(u){ $('profNew').hidden=!!u; $('profMe').hidden=!u; try{ localStorage.setItem('oncue_isadm',u&&u.admin?'1':'0'); }catch(e){} if(u&&u.admin){ ADM.set(); $('pmAdm').hidden=false; } else if($('pmAdm')) $('pmAdm').hidden=true; if(!u) return;
   $('pmCode').textContent=u.code; $('pmFirst').value=u.first||u.name||''; $('pmLast').value=u.last||''; $('pmEmail').value=u.email||''; $('pmInstr').value=u.instr||'Trompet'; $('pmVoice').value=u.voice||'—'; $('pmPhone').value=u.phone||'';
   $('pmSongs').innerHTML=''; if(!u.songs.length) $('pmSongs').textContent='(ingen endnu)';
   for(const x of u.songs){ const d=document.createElement('div'); d.textContent='• '+songLabel(x)+(x.src?' ('+x.src+')':''); $('pmSongs').appendChild(d); } }
@@ -986,14 +999,14 @@ let admUsersCache=[], auCur=null;
 $('admList').onclick=async()=>{ const st=$('admSt'); st.textContent='Henter…';
   try{ admUsersCache=await admApi('admin/users'); st.textContent=admUsersCache.length+' brugere'; const L=$('admUsers'); L.innerHTML='';
     for(const u of admUsersCache){ const d=document.createElement('div'); d.innerHTML='<span>👤</span><span class="nm"></span><span class="sz"></span>';
-      d.children[1].textContent=(u.name||'?')+' – '+(u.voice?u.voice+' ':'')+(u.instr||'').toLowerCase(); d.children[2].textContent=u.nsongs+' sange · '+u.code;
+      d.children[1].textContent=(u.admin?'🛠️ ':'')+(u.name||'?')+' – '+(u.voice?u.voice+' ':'')+(u.instr||'').toLowerCase(); d.children[2].textContent=u.nsongs+' sange · '+u.code;
       d.onclick=()=>admOpen(u.code); L.appendChild(d); } }
   catch(e){ st.textContent='⚠️ '+e.message; } };
 $('admNew').onclick=async()=>{ const name=(prompt('Brugerens fornavn og efternavn?')||'').trim(); if(!name) return; const sp=name.split(/\s+/);
   try{ const u=await admApi('admin/users',{method:'POST',body:JSON.stringify({first:sp[0],last:sp.slice(1).join(' '),instr:'Trompet',voice:''})}); await $('admList').onclick(); admOpen(u.code); }catch(e){ $('admSt').textContent='⚠️ '+e.message; } };
 async function admOpen(c){ const st=$('auSt'); st.textContent='';
   try{ const u=await admApi('admin/users/'+c); auCur=u; $('admUser').hidden=false; $('auTitle').textContent=(u.name||'?')+' · kode '+u.code;
-    $('auFirst').value=u.first||u.name||''; $('auLast').value=u.last||''; $('auEmail').value=u.email||''; $('auInstr').value=u.instr||'Trompet'; $('auVoice').value=u.voice||'—'; $('auPhone').value=u.phone||''; $('auNote').value=u.note||'';
+    $('auAdmin').checked=!!u.admin; $('auFirst').value=u.first||u.name||''; $('auLast').value=u.last||''; $('auEmail').value=u.email||''; $('auInstr').value=u.instr||'Trompet'; $('auVoice').value=u.voice||'—'; $('auPhone').value=u.phone||''; $('auNote').value=u.note||'';
     const L=$('auSongs'); L.innerHTML=u.songs.length?'':'<div class="small">(ingen sange)</div>';
     for(const x of u.songs){ const d=document.createElement('div'); d.innerHTML='<span>🎵</span><span class="nm"></span><span class="sz"></span><button title="Fjern sangen fra brugeren">✕</button>';
       d.children[1].textContent=songLabel(x); d.children[2].textContent=x.src||'';
@@ -1002,7 +1015,7 @@ async function admOpen(c){ const st=$('auSt'); st.textContent='';
     fillSel($('auFrom'),admUsersCache.filter(o=>o.code!==u.code).map(o=>o.name+' ('+o.code+')')); $('auSrc').onchange(); $('admUser').scrollIntoView({behavior:'smooth'}); }
   catch(e){ $('admSt').textContent='⚠️ '+e.message; } }
 $('auClose').onclick=()=>{ $('admUser').hidden=true; auCur=null; };
-$('auSave').onclick=async()=>{ try{ await admApi('admin/users/'+auCur.code,{method:'PUT',body:JSON.stringify({first:$('auFirst').value,last:$('auLast').value,email:$('auEmail').value,instr:$('auInstr').value,voice:vVal($('auVoice')),phone:$('auPhone').value,note:$('auNote').value})});
+$('auSave').onclick=async()=>{ try{ await admApi('admin/users/'+auCur.code,{method:'PUT',body:JSON.stringify({admin:$('auAdmin').checked,first:$('auFirst').value,last:$('auLast').value,email:$('auEmail').value,instr:$('auInstr').value,voice:vVal($('auVoice')),phone:$('auPhone').value,note:$('auNote').value})});
   $('auSt').textContent='✅ Gemt'; $('admList').onclick(); }catch(e){ $('auSt').textContent='⚠️ '+e.message; } };
 $('auDel').onclick=async()=>{ if(!confirm('Slet '+auCur.name+' og alle brugerens sange på serveren? Det kan ikke fortrydes.')) return;
   try{ await admApi('admin/users/'+auCur.code,{method:'DELETE'}); $('admUser').hidden=true; $('admList').onclick(); }catch(e){ $('auSt').textContent='⚠️ '+e.message; } };
@@ -1065,7 +1078,7 @@ function boxDraw(){ const q=$('boxFilter').value.trim().toLowerCase(), L=$('boxL
 $('boxOpen').onclick=()=>{ try{ localStorage.setItem('na_code',$('code').value.trim()); }catch(e){} $('boxP').hidden=false;
   if(boxOn) boxLoad(); else { $('boxList').innerHTML='<div class="small">Orkestrets Box er ikke sat op endnu.</div>'; $('boxAdm').open=true; } };
 $('boxLinkSave').onclick=async()=>{ $('boxLinkSt').textContent='Gemmer…';
-  try{ const r=await fetch('api/box/config',{method:'POST',headers:{'Content-Type':'application/json','X-Admin-Code':$('boxAdmCode').value.trim()},body:JSON.stringify({link:$('boxLinkIn').value.trim()})});
+  try{ const r=await fetch('api/box/config',{method:'POST',headers:{'Content-Type':'application/json','X-Admin-Code':adminKey($('boxAdmCode').value)},body:JSON.stringify({link:$('boxLinkIn').value.trim()})});
     if(!r.ok) throw new Error((await r.json().catch(()=>({detail:r.statusText}))).detail);
     const j=await r.json(); boxOn=j.box; $('boxLinkSt').textContent=j.box?'✅ Gemt':'✅ Box slået fra'; $('boxHint').textContent='Bladr i orkestrets nodearkiv og vælg en PDF';
     if(j.box){ $('boxAdm').open=false; boxStack=[boxStack[0]]; boxLoad(); } }
@@ -1299,7 +1312,7 @@ async function libShow(){ const st=$('libSt'), box=$('libTree'); st.textContent=
           row.append(t,b);
           if($('libAdmin').value.trim()){ const x=document.createElement('button'); x.textContent='Fjern fra lageret';
             x.onclick=async()=>{ if(x.textContent!=='Bekræft fjern'){ x.textContent='Bekræft fjern'; return; }
-              try{ const r=await fetch('api/library/'+encodeURIComponent(it.id),{method:'DELETE',headers:{'X-Admin-Code':$('libAdmin').value.trim()}}); const j=await r.json(); if(!r.ok) throw new Error(j.detail); libShow(); }catch(e){ x.textContent='⚠️ '+e.message; } };
+              try{ const r=await fetch('api/library/'+encodeURIComponent(it.id),{method:'DELETE',headers:{'X-Admin-Code':adminKey($('libAdmin').value)}}); const j=await r.json(); if(!r.ok) throw new Error(j.detail); libShow(); }catch(e){ x.textContent='⚠️ '+e.message; } };
             row.appendChild(x); }
           g.appendChild(row); }
         d.appendChild(g); }
@@ -1331,7 +1344,7 @@ async function shareUrl(){ const c=shCtx, ext=document.querySelector('input[name
   let ref;
   if(!c.cur) ref=c.demo||'demo';
   else if(c.cur.lib&&!ext) ref='lib:'+c.cur.lib;
-  else { if(!c.share){ const hdr={'Content-Type':'application/json'}; if(UC.get()) hdr['X-User-Code']=UC.get(); const ad=($('admCode').value||$('libAdmin').value||'').trim(); if(ad) hdr['X-Admin-Code']=ad;
+  else { if(!c.share){ const hdr={'Content-Type':'application/json'}; if(UC.get()) hdr['X-User-Code']=UC.get(); const ad=adminKey($('admCode').value||$('libAdmin').value||''); if(ad) hdr['X-Admin-Code']=ad;
       if(!hdr['X-User-Code']&&!ad) throw new Error('Opret dig under 👤 Profil for at kunne dele dine egne sange');
       const cur=c.cur, r=await fetch('api/share',{method:'POST',headers:hdr,body:JSON.stringify({title:cur.title,instr:instrOf(cur),voice:voiceOf(cur),part:cur.part,xml:cur.xml,settings:cur.settings||{}})});
       const j=await r.json(); if(!r.ok) throw new Error(j.detail||r.statusText); c.share=j.code; }

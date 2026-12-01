@@ -593,8 +593,22 @@ os.makedirs(SHARE_DIR, exist_ok=True)
 ALPH = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 
 
+def _is_admin(code) -> bool:
+    """The admin code from Portainer, or 'user:<personal code>' of a profile the admin has made an admin."""
+    c = (code or "").strip()
+    if ADMIN_CODE and c == ADMIN_CODE:
+        return True
+    if c.lower().startswith("user:"):
+        try:
+            with open(os.path.join(USERS_DIR, _ucode(c[5:]), "user.json"), encoding="utf-8") as f:
+                return bool(json.load(f).get("admin"))
+        except (OSError, ValueError):
+            return False
+    return False
+
+
 def _check_admin_share(code):
-    if not ADMIN_CODE or (code or "").strip() != ADMIN_CODE:
+    if not _is_admin(code):
         raise HTTPException(401, "Forkert admin-kode")
 
 
@@ -658,7 +672,7 @@ def _lib_path(sid: str) -> str:
 
 
 def _check_admin(code):
-    if not ADMIN_CODE or (code or "").strip() != ADMIN_CODE:
+    if not _is_admin(code):
         raise HTTPException(401, "Forkert admin-kode")
 
 
@@ -920,7 +934,10 @@ def adm_user_create(body: dict = Body(...), x_admin_code: str | None = Header(No
 @app.put("/api/admin/users/{code}")
 def adm_user_put(code: str, body: dict = Body(...), x_admin_code: str | None = Header(None)):
     _check_admin(x_admin_code); u = _uload(code)
-    u.update(_uprofile(body)); _usave(u)
+    u.update(_uprofile(body))
+    if "admin" in body:
+        u["admin"] = bool(body["admin"])
+    _usave(u)
     return u
 
 

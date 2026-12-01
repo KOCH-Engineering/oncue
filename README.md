@@ -117,6 +117,9 @@ OnCue læser kun filen og skriver aldrig noget tilbage til Box. OMR-serveren sle
 3. Vælg **Box** under **Placeringer**, og find PDF'en med din stemme.
 4. Udfyld titel og stemme, skriv orkesterkoden, og tryk **Genkend noder**.
 
+## Flere admins
+Under **👤 Profil → 🛠️ Admin: brugere** kan admin klikke på en bruger og sætte flueben i **🛠️ Admin**. Så kan den bruger bruge alle admin-funktioner med sin egen personlige kode – uden at kende admin-koden fra Portainer.
+
 ## Miljøvariabler
 | Variabel | Standard | Betydning |
 |---|---|---|
