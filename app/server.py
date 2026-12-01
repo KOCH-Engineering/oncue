@@ -272,6 +272,7 @@ threading.Thread(target=janitor, daemon=True).start()
 
 # ---------------------------------------------------------------- API
 _latest = {"t": 0, "sha": "", "ok": 0}
+_deploy = {}   # code sha (7) -> the "Deploy image" commit Portainer shows
 def latest_built():
     """Newest image GitHub has built: the sha tag the workflow writes into docker-compose.yml on main.
     Asks GitHub's API first (fresh), then raw.githubusercontent.com (CDN-cached ~5 min). Cached 2 min; failures retried after 20 s."""
@@ -293,6 +294,15 @@ def latest_built():
                 print("update check failed:", u, e, flush=True)
         else:
             _latest["ok"] = 0
+        try:  # which bot commit deployed which image (that is the commit Portainer shows)
+            req = urllib.request.Request("https://api.github.com/repos/KOCH-Engineering/oncue/commits?path=docker-compose.yml&per_page=15",
+                                         headers={"Accept": "application/vnd.github+json", "User-Agent": "OnCue"})
+            for c in json.loads(urllib.request.urlopen(req, timeout=6).read()):
+                m = re.search(r"Deploy image sha-([0-9a-f]{7})", c.get("commit", {}).get("message", ""))
+                if m:
+                    _deploy[m.group(1)] = c["sha"][:7]
+        except Exception as e:
+            print("deploy commit lookup failed:", e, flush=True)
     return _latest["sha"]
 
 
@@ -304,7 +314,8 @@ def version():
     return {"build": os.environ.get("ONCUE_BUILD", "0"), "sha": sha, "short": sha[:7],
             "date": os.environ.get("ONCUE_BUILD_DATE", ""),
             "url": f"https://github.com/KOCH-Engineering/oncue/commit/{sha}" if sha != "dev" else "",
-            "update": upd, "latest": new[:7] if upd else "", "checked": bool(new), "box": bool(box_link())}
+            "update": upd, "latest": new[:7] if upd else "", "checked": bool(new), "box": bool(box_link()),
+            "deploy": _deploy.get(sha[:7], "")}
 
 
 @app.get("/api/ping")

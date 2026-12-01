@@ -1220,6 +1220,7 @@ if('serviceWorker' in navigator && location.protocol==='https:') navigator.servi
 function showVer(){ fetch('/api/version',{cache:'no-store'}).then(r=>r.json()).then(v=>{const e=document.getElementById('ver');if(!e)return;
 e.textContent='Build '+v.build+(v.date?' · '+v.date:'')+' · ';const a=document.createElement('a');a.textContent=v.short;a.style.color='inherit';
 if(v.url){a.href=v.url;a.target='_blank';}e.appendChild(a);
+if(v.deploy){const pd=document.createElement('a');pd.textContent=' · Portainer '+v.deploy;pd.title='Den commit, Portainer viser (GitHub skrev image-navnet ind i docker-compose.yml)';pd.style.color='inherit';pd.href='https://github.com/KOCH-Engineering/oncue/commit/'+v.deploy;pd.target='_blank';e.appendChild(pd);}
 if(v.update){const d=document.createElement('a');d.href='https://github.com/KOCH-Engineering/oncue/commit/'+v.latest;d.target='_blank';
 d.title='GitHub har bygget en nyere version ('+v.latest+'), som serveren ikke har hentet endnu. Portainer → Stacks → oncue → Pull and redeploy';
 d.style.cssText='display:inline-flex;align-items:center;gap:4px;margin-left:8px;color:#d93025;text-decoration:none;font-weight:600';
