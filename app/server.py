@@ -190,6 +190,14 @@ threading.Thread(target=janitor, daemon=True).start()
 
 
 # ---------------------------------------------------------------- API
+@app.get("/api/version")
+def version():
+    sha = os.environ.get("ONCUE_SHA", "dev")
+    return {"build": os.environ.get("ONCUE_BUILD", "0"), "sha": sha, "short": sha[:7],
+            "date": os.environ.get("ONCUE_BUILD_DATE", ""),
+            "url": f"https://github.com/KOCH-Engineering/oncue/commit/{sha}" if sha != "dev" else ""}
+
+
 @app.get("/api/ping")
 def ping(x_access_code: str | None = Header(None)):
     check_code(x_access_code)

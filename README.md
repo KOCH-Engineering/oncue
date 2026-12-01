@@ -9,7 +9,7 @@ OnCue laver et foto eller en PDF af din nodestemme om til noder, du kan afspille
 KOCH Engineering, Henrik J. Koch, Denmark – https://www.linkedin.com/in/henrikjkoch/
 
 ## Indhold
-- **Appen (PWA)** – afspiller, bibliotek, import og rettefunktion. Åbnes i Safari på iPhone/iPad og kan lægges på hjemmeskærmen.
+- **Appen (PWA)** – afspiller, bibliotek, import og rettefunktion. Åbnes i Safari på iPhone/iPad eller Chrome på Android og kan lægges på hjemmeskærmen.
 - **OMR-server** – laver fotos/PDF'er om til MusicXML med [homr](https://github.com/liebharc/homr). Serveren gemmer ingen noder; sangene ligger kun på den enhed, der har importeret dem.
 
 Imaget bygges automatisk af GitHub Actions til `linux/arm64` (Raspberry Pi 5) og `linux/amd64` og ligger på `ghcr.io/koch-engineering/oncue`.
@@ -62,8 +62,10 @@ OnCue bruger den Cloudflare-tunnel (cloudflared), der allerede kører på Pi'en.
 Med HTTPS virker appen også offline og kan bruges hjemmefra af hele orkestret.
 
 ## Brug
-1. Åbn Safari på iPhone/iPad: `https://oncue.kocheng.dk` (eller på hjemmenettet `http://<Pi-IP>:8090`) → tryk **▶ Åbn OnCue**
-2. Læg den på hjemmeskærmen: **Del** → **Føj til hjemmeskærm** → **Tilføj**
+1. Åbn Safari på iPhone/iPad eller Chrome på Android: `https://oncue.kocheng.dk` (eller på hjemmenettet `http://<Pi-IP>:8090`) → tryk **▶ Åbn OnCue**
+2. Læg den på hjemmeskærmen:
+   - iPhone/iPad (Safari): **Del** → **Føj til hjemmeskærm** → **Tilføj**
+   - Android (Chrome): **⋮** øverst til højre → **Føj til startskærm** (eller **Installer app**) → **Installer**
 3. **📷 Ny sang** → vælg fotos eller en PDF (også fra Box/iCloud via Filer) → udfyld titel og stemme → skriv orkesterkoden → **Genkend noder**. En side tager ca. ½–3 minutter på en Pi 5.
 4. **✏️ Ret** → tryk på en takt for at rette pauselængde, taktart, optakt, eller indsætte/slette takter. Takter, hvor længden ikke passer, bliver listet øverst.
 5. Færdige MusicXML-filer: **📷 Ny sang** → **Åbn MusicXML-fil i stedet**.

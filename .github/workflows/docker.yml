@@ -35,9 +35,17 @@ jobs:
         id: img
         run: echo "name=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
 
+      - name: Build info
+        id: info
+        run: echo "date=$(TZ=Europe/Copenhagen date '+%Y-%m-%d %H:%M')" >> "$GITHUB_OUTPUT"
+
       - uses: docker/build-push-action@v6
         with:
           context: .
+          build-args: |
+            GIT_SHA=${{ github.sha }}
+            BUILD_NUM=${{ github.run_number }}
+            BUILD_DATE=${{ steps.info.outputs.date }}
           platforms: linux/arm64,linux/amd64
           push: true
           tags: |

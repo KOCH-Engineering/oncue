@@ -102,25 +102,31 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:8px 24px;justify-content:space-betw
 
 <section class="how" id="kom-i-gang">
   <div class="wrap">
-    <h2>Kom i gang på iPhone og iPad</h2>
+    <h2>Kom i gang – iPhone, iPad og Android</h2>
     <ol class="start">
       <li>Tryk <strong>▶ Åbn OnCue</strong> øverst på siden.</li>
-      <li>Læg den på hjemmeskærmen: <strong>Del</strong> (firkant med pil) → <strong>Føj til hjemmeskærm</strong> → <strong>Tilføj</strong>.</li>
+      <li>Læg den på hjemmeskærmen:<br><strong>iPhone/iPad (Safari):</strong> <strong>Del</strong> (firkant med pil) → <strong>Føj til hjemmeskærm</strong> → <strong>Tilføj</strong>.<br><strong>Android (Chrome):</strong> menuen <strong>⋮</strong> øverst til højre → <strong>Føj til startskærm</strong> (eller <strong>Installer app</strong>) → <strong>Installer</strong>.</li>
       <li>Tryk <strong>📷 Ny sang</strong>, vælg fotos eller en PDF, skriv titel og stemme og orkesterkoden, og tryk <strong>Genkend noder</strong>.</li>
       <li>Tjek takttallene mod kasserne på dit ark, og ret med <strong>✏️ Ret</strong>, hvis noget ikke passer.</li>
     </ol>
-    <p class="note">Dine sange gemmes på din egen telefon eller iPad. Orkestrets fælles lager kræver orkesterkoden, og fotos/PDF'er, der sendes til genkendelse, slettes bagefter. Noder er ophavsretligt beskyttede – brug kun stemmer, som du eller orkestret har rettighederne til.</p>
+    <p class="note">Dine sange gemmes på din egen telefon eller tablet. Orkestrets fælles lager kræver orkesterkoden, og fotos/PDF'er, der sendes til genkendelse, slettes bagefter. Noder er ophavsretligt beskyttede – brug kun stemmer, som du eller orkestret har rettighederne til.</p>
   </div>
 </section>
 
 <footer>
   <div class="wrap">
     <span>© 2026 OnCue · <a href="https://www.linkedin.com/in/henrikjkoch/">KOCH Engineering, Henrik J. Koch, Denmark</a></span>
+    <span id="ver" style="opacity:.7"></span>
     <span><a href="https://github.com/KOCH-Engineering/oncue">Kildekode på GitHub</a></span>
   </div>
 </footer>
 <script>
 { if('serviceWorker' in navigator && location.protocol==='https:') navigator.serviceWorker.register('sw.js').catch(()=>{}); }
+</script>
+<script>
+fetch('/api/version',{cache:'no-store'}).then(r=>r.json()).then(v=>{const e=document.getElementById('ver');if(!e)return;
+const t='Build '+v.build+(v.date?' · '+v.date:'')+' · ';e.textContent=t;const a=document.createElement('a');a.textContent=v.short;a.style.color='inherit';
+if(v.url){a.href=v.url;a.target='_blank';}e.appendChild(a);}).catch(()=>{});
 </script>
 </body>
 </html>
