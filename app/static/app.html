@@ -263,7 +263,7 @@ header.folded #settings{display:none}
   <div class="grid"><label class="blk">Skala <select id="grbKey"></select></label>
   <label class="blk">Type <select id="grbType"><option value="maj">Dur</option><option value="hmin">Mol (harmonisk)</option><option value="chr">Kromatisk</option></select></label>
   <label class="blk">Toneomfang <select id="grbRange"><option value="1">1 oktav</option><option value="2" selected>2 oktaver (hvis muligt)</option><option value="all">Hele trompetens omfang</option></select></label></div>
-  <p><button id="grbGo" class="primary">Vis grebstabel</button> <span class="small">Kromatisk viser alle toner fra lavt F♯ til højt C – med ♯ op og ♭ ned.</span></p>
+  <p><button id="grbGo" class="primary">Vis grebstabel</button> <button id="grbBack" hidden>↩ Tilbage til mine noder</button> <span class="small">Kromatisk viser alle toner fra lavt F♯ til højt C – med ♯ op og ♭ ned.</span></p>
 </section>
 <section id="libp" class="panel" hidden>
   <h2>📚 Orkestrets lager</h2>
@@ -932,9 +932,12 @@ function scaleXml(keyName,type,range){
     xml+='</measure>'; bar++; }
   xml=xml.replace(/<\/measure>$/,'<barline location="right"><bar-style>light-heavy</bar-style></barline></measure>');
   return '<?xml version="1.0" encoding="UTF-8"?><score-partwise version="4.0"><work><work-title>Grebstabel – '+title+'</work-title></work><identification><creator type="composer">Trompet i B♭ – skrevne toner</creator></identification><part-list><score-part id="P1"><part-name>Trompet</part-name></score-part></part-list><part id="P1">'+xml+'</part></score-partwise>'; }
-$('btnGrb').onclick=()=>{ $('grb').hidden=!$('grb').hidden; };
+let grbPrev=null; // the song that was open before the fingering chart
+async function grbReturn(){ if(grbPrev===null) return; const id=grbPrev; grbPrev=null; $('grbBack').hidden=true; await refreshLib(id||undefined); await openSong(id); if(id) $('song').value=id; }
+$('btnGrb').onclick=()=>{ $('grb').hidden=!$('grb').hidden; if($('grb').hidden) grbReturn(); };
+$('grbBack').onclick=()=>{ $('grb').hidden=true; grbReturn(); };
 $('grbType').onchange=()=>{ $('grbKey').disabled=$('grbType').value==='chr'; };
-$('grbGo').onclick=async()=>{ curId=null; if($('fing').value==='off') $('fing').value='num';
+$('grbGo').onclick=async()=>{ if(grbPrev===null) grbPrev=curId||curDemo||''; $('grbBack').hidden=false; curId=null; if($('fing').value==='off') $('fing').value='num';
   await loadSong(scaleXml($('grbKey').value,$('grbType').value,$('grbRange').value)); $('tr').value=-2; $('snd').value='tp';
   $('song').value=''; document.getElementById('score').scrollIntoView({behavior:'smooth'}); };
 $('dlogBtn').onclick=async ev=>{ ev.preventDefault(); dlog('fejllog kopieret');
