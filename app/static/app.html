@@ -32,6 +32,8 @@ input[type=number]{width:64px}
 #pauses .chip.on{background:#dbe8fb;border-color:var(--acc)}
 #pauses .chip input{display:none}
 [hidden]{display:none!important}
+#fskip{position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:40;font-size:18px;padding:14px 26px;border-radius:30px;border:0;background:var(--acc);color:#fff;box-shadow:0 6px 20px #0004;cursor:pointer;white-space:nowrap}
+#fskip small{opacity:.8;font-size:14px}
 .panel{margin:12px;padding:12px 16px;background:#fff;border:1px solid #e5e0d8;border-radius:12px}
 .panel h2{font-size:17px;margin:4px 0 8px}.small{font-size:14px;color:var(--muted)}
 .ednotes{display:flex;flex-wrap:wrap;gap:4px}.ednotes button{min-width:44px}
@@ -253,6 +255,7 @@ header.folded #settings{display:none}
 <section id="ed" class="panel" hidden><h2 id="edTitle"></h2><div id="edBody"></div><p><button onclick="document.getElementById('ed').hidden=true">Luk</button></p></section>
 <div id="pauses"></div>
 <div id="score">Indlæser noder…</div>
+<button id="fskip" hidden>⏭︎ Spring pause <small id="fskipT"></small></button>
 <p id="note"><span>Noderne genkendes automatisk (OMR). Ret fejl med ✏️. Sangene gemmes kun på denne enhed. · © 2026 <a href="https://www.linkedin.com/in/henrikjkoch/" style="color:inherit">KOCH Engineering, Henrik J. Koch, Denmark</a> · <a href="index.html#om" style="color:inherit">Om / licenser</a></span><span id="ver" style="opacity:.7"></span></p>
 <script src="osmd.min.js"></script>
 <script>
@@ -492,7 +495,7 @@ function beatsOff(){ const b=document.getElementById('beats'); if(b) b.innerHTML
 function tick(t0,hi){ const o=ac.createOscillator(), g=ac.createGain(); o.frequency.value=hi?1600:1100; g.gain.setValueAtTime(0.3,t0); g.gain.exponentialRampToValueAtTime(0.001,t0+0.05); o.connect(g); g.connect(clickBus); o.start(t0); o.stop(t0+0.06); }
 function playIcon(on){ const b=document.getElementById('play'); if(b) b.innerHTML=on?'⏸︎<span class="lbl"> Pause</span>':'▶︎<span class="lbl"> '+(pausedAt?'Fortsæt':'Afspil')+'</span>'; }
 let pausedAt=null;
-function stop(){ playing=false; timers.forEach(clearTimeout); timers=[]; if(master){master.disconnect(); if(clickBus) clickBus.disconnect(); mkMaster();} playIcon(false); beatsOff(); }
+function stop(){ playing=false; timers.forEach(clearTimeout); timers=[]; if(master){master.disconnect(); if(clickBus) clickBus.disconnect(); mkMaster();} playIcon(false); beatsOff(); const fs=document.getElementById('fskip'); if(fs) fs.hidden=true; }
 async function play(startAt,noCount,quick){
   stop(); ctx(); playing=true; pausedAt=null; playIcon(true);
   const sc=document.getElementById('snd').value, useS=sc!=='syn';
@@ -564,7 +567,11 @@ function pTick(){ raf=0; const pb=document.getElementById('pbar');
   raf=requestAnimationFrame(pTick); }
 function jumpTarget(r){ return S.busy.has(r.b+1)&&curM<r.b ? r.b : r.b+1; }
 function markNext(){ const r=runAt(curM); const btn=document.getElementById('next');
-  btn.disabled=!(r&&jumpTarget(r)>curM&&jumpTarget(r)<=S.last); btn.style.opacity=btn.disabled?0.45:1; }
+  btn.disabled=!(r&&jumpTarget(r)>curM&&jumpTarget(r)<=S.last); btn.style.opacity=btn.disabled?0.45:1;
+  // floating button while a rest is being counted, so you don't have to reach for the toolbar
+  const f=document.getElementById('fskip'); f.hidden=!(playing&&!btn.disabled);
+  if(!f.hidden) document.getElementById('fskipT').textContent='→ takt '+jumpTarget(r); }
+document.getElementById('fskip').onclick=()=>{ document.getElementById('fskip').hidden=true; nextEntry(); };
 function nextEntry(){ const r=runAt(curM); if(playing&&r&&jumpTarget(r)>curM){ play(jumpTarget(r),true,true); return; } const has=S.busy; const start=Math.max(curM,+from.value-1);
   for(let k=start+1;k<=S.last;k++){ if(has.has(k) && !has.has(k-1)){ const fromM=Math.max(S.first,k-1);
       if(playing){ play(fromM,true,true); }
@@ -581,6 +588,7 @@ for(const id of ['vTp','vClk']){ const el=document.getElementById(id);
 document.addEventListener('keydown',e=>{ const t=e.target, typing=/INPUT|TEXTAREA|SELECT/.test(t.tagName)&&!(t.type==='checkbox'||t.type==='range')||t.isContentEditable;
   if(typing||e.ctrlKey||e.metaKey||e.altKey) return;
   if(e.code==='Space'){ e.preventDefault(); if(document.activeElement&&document.activeElement.blur) document.activeElement.blur(); document.getElementById('play').click(); }
+  else if((e.code==='ArrowRight'||e.code==='KeyS')&&playing){ e.preventDefault(); nextEntry(); }
   else if(e.code==='Escape'){ const b=document.getElementById('stop'); if(b) b.click(); } });
 document.getElementById('play').onclick=()=>{ // start / pause / continue
   if(playing){ const at=Math.max(S.first,curM||+from.value); stop(); pausedAt=at; playIcon(false); pos.textContent='⏸︎ Takt '+at; }
@@ -597,6 +605,7 @@ document.getElementById('score').addEventListener('click',e=>{ try{
     if(px>=x&&px<=x+w&&py>=y&&py<=y+h){ hit=gm.MeasureNumber; break; } }
   if(hit==null||!M(hit)) return;
   if(typeof editMode!=='undefined'&&editMode){ openEditor(hit); return; }
+  if(playing&&runAt(hit)&&runAt(hit)===runAt(curM)){ nextEntry(); return; }
   if(playing) play(hit,true); else { from.value=hit; pos.textContent='Fra takt '+hit; cursorTo(M(hit).start); }
  }catch(err){} });
 // settings that change the sound or timing take effect at once: restart from the current bar
