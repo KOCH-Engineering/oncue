@@ -906,7 +906,8 @@ $('impGo').onclick=async()=>{
     const t0=Date.now();
     for(;;){ await new Promise(r=>setTimeout(r,3000));
       const q=await fetch('api/jobs/'+id,{headers:{'X-Access-Code':$('code').value.trim()}});
-      if(!q.ok) throw new Error('Mistede forbindelsen til jobbet');
+      if(q.status===404) throw new Error('Serveren er blevet genstartet (måske en ny version af OnCue), så genkendelsen blev afbrudt. Dine sider er her stadig – tryk Genkend noder igen.');
+      if(!q.ok) throw new Error('Mistede forbindelsen til serveren ('+q.status+') – tryk Genkend noder igen.');
       const j=await q.json(); setStatus(j.msg+' ('+Math.round((Date.now()-t0)/1000)+' s)');
       if(j.state==='error') throw new Error(j.msg);
       if(j.state==='done'){
