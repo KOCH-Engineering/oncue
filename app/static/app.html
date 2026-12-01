@@ -509,15 +509,16 @@ function tick(t0,hi){ const o=ac.createOscillator(), g=ac.createGain(); o.freque
 function playIcon(on){ const b=document.getElementById('play'); if(b) b.innerHTML=on?'⏸︎<span class="lbl"> Pause</span>':'▶︎<span class="lbl"> '+(pausedAt?'Fortsæt':'Afspil')+'</span>'; }
 let pausedAt=null;
 function stop(){ playing=false; timers.forEach(clearTimeout); timers=[]; if(master){master.disconnect(); if(clickBus) clickBus.disconnect(); mkMaster();} playIcon(false); beatsOff(); const fs=document.getElementById('fskip'); if(fs) fs.hidden=true; }
+let playGen=0; // each call to play() gets a number; an older call still waiting for sounds must not start too
 async function play(startAt,noCount,quick,atBeat){
-  stop(); ctx(); playing=true; pausedAt=null; playIcon(true); showStartBtn(null); boxAt('barPick',null);
+  stop(); const gen=++playGen; ctx(); playing=true; pausedAt=null; playIcon(true); showStartBtn(null); boxAt('barPick',null);
   const sc=document.getElementById('snd').value, useS=sc!=='syn';
   if(useS){ pos.textContent='♪…';
-    try{ const j=await loadSF(sc); if(!playing) return;
+    try{ const j=await loadSF(sc); if(!playing||gen!==playGen) return;
       const f=prepSamples(sc,j,S.notes.map(n=>n.midi+(+document.getElementById('tr').value))); curBuf=buf[sc];
       sndInfo.textContent=f?'⚠️ '+f+' toner uden for instrumentets område':''; }
     catch(e){ curBuf={}; sndInfo.textContent='⚠️ '+SND_NAME[sc]+'-lyd kunne ikke hentes ('+e.message+') – spiller syntetisk'; }
-    if(!playing) return; }
+    if(!playing||gen!==playGen) return; }
   const voice=useS?trumpet:horn;
   const bpm=+tempo.value, spq=60/bpm, tr=+document.getElementById('tr').value; tempo.dataset.playing=bpm;
   const a=Math.max(S.first,+(startAt??from.value)), b=Math.min(S.last,Math.max(a,+to.value));
