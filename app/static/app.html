@@ -330,7 +330,7 @@ const STEP={C:0,D:2,E:4,F:5,G:7,A:9,B:11};
 function parse(xml){
   const d=new DOMParser().parseFromString(xml,'application/xml');
   let div=4, beats=4, bq=1, t=0, mrLeft=0, grp=0, graces=[]; let swOn=false, swAny=false; const measures=[], notes=[], busy=new Set(); let open=null;
-  for(const m of d.querySelectorAll('part > measure')){
+  for(const m of d.querySelectorAll('part:first-of-type > measure')){ // only my part (other parts may be shown as extra staves)
     const num=+m.getAttribute('number');
     const dv=m.querySelector('divisions'); if(dv) div=+dv.textContent;
     const bt=m.querySelector('time beats'), bty=m.querySelector('time beat-type');
@@ -376,7 +376,7 @@ function parse(xml){
   const tp=d.querySelector('sound[tempo]');
   const title=d.querySelector('work-title, movement-title')?.textContent||'';
   const pn=d.querySelector('score-part part-name')?.textContent||'';
-  const pages=[measures[0].num, ...[...d.querySelectorAll('part > measure')].filter((m,i)=>i>0&&m.querySelector('print[new-page=yes]')).map(m=>+m.getAttribute('number'))];
+  const pages=[measures[0].num, ...[...d.querySelectorAll('part:first-of-type > measure')].filter((m,i)=>i>0&&m.querySelector('print[new-page=yes]')).map(m=>+m.getAttribute('number'))];
   return {pages,notes,measures,end:t,busy,first:measures[0].num,last:measures[measures.length-1].num,
     swing:swAny,swingSections:swAny,tempo:tp?Math.round(+tp.getAttribute('tempo')):null,title,pn};
 }
@@ -419,9 +419,9 @@ const VALVES={54:'123',55:'13',56:'23',57:'12',58:'1',59:'2',60:'',61:'123',62:'
 function addFingering(xml,mode){ const d=new DOMParser().parseFromString(xml,'application/xml');
   // key signature per measure, so naturals (and other deviations from the key) count as accidentals
   const SH='FCGDAEB', keyOf=new Map(); let fifths=0;
-  for(const m of d.querySelectorAll('part > measure')){ const k=m.querySelector('key fifths'); if(k) fifths=+k.textContent; keyOf.set(m,fifths); }
+  for(const m of d.querySelectorAll('part:first-of-type > measure')){ const k=m.querySelector('key fifths'); if(k) fifths=+k.textContent; keyOf.set(m,fifths); }
   const keyAlter=(step,f)=>f>0?(SH.indexOf(step)<f?1:0):(f<0?(SH.split('').reverse().join('').indexOf(step)<-f?-1:0):0);
-  for(const n of d.querySelectorAll('note')){ const p=n.querySelector('pitch'); if(!p||n.querySelector('grace')||n.querySelector('cue')||n.querySelector('tie[type=stop]')) continue;
+  for(const n of d.querySelectorAll('part:first-of-type note')){ const p=n.querySelector('pitch'); if(!p||n.querySelector('grace')||n.querySelector('cue')||n.querySelector('tie[type=stop]')) continue;
     const midi=12*(+p.querySelector('octave').textContent+1)+STEP[p.querySelector('step').textContent]+(+(p.querySelector('alter')?.textContent||0));
     const v=VALVES[midi]; if(v===undefined) continue;
     const al=+(p.querySelector('alter')?.textContent||0), ka=keyAlter(p.querySelector('step').textContent,keyOf.get(n.closest('measure'))||0);
@@ -790,6 +790,30 @@ function hasValves(){ let n='Trompet'; try{ const s=LIB.find(x=>x.id===curId); i
 const normTitle=t=>(t||'').toLowerCase().replace(/\(min kopi\)/g,'').replace(/[^a-z0-9æøå]+/g,' ').trim();
 function partsLike(s){ return LIB.filter(x=>x.id!==s.id&&normTitle(x.title)===normTitle(s.title)); }
 function abbr(x){ const v=voiceOf(x), i=instrOf(x); const a={Trompet:'tpt.',Kornet:'kor.',Flygelhorn:'flh.',Fløjte:'fl.',Klarinet:'kl.',Altsax:'a.sax',Tenorsax:'t.sax',Barytonsax:'b.sax',Horn:'hn.',Basun:'bsn.',Euphonium:'euph.',Tuba:'tuba',Obo:'ob.'}[i]||i.toLowerCase(); return (v?v+' ':'')+a; }
+function transposePitch(p,sh,d){ if(!p||!sh) return; const STEPS={C:0,D:2,E:4,F:5,G:7,A:9,B:11}, L='CDEFGAB';
+  const st0=p.querySelector('step').textContent, oc0=+p.querySelector('octave').textContent;
+  const midi=12*(oc0+1)+STEPS[st0]+(+(p.querySelector('alter')?.textContent||0))+sh;
+  const dsteps=Math.sign(sh)*[0,1,1,2,2,3,3,4,5,5,6,6][Math.abs(sh)%12]+Math.trunc(sh/12)*7;
+  const di=L.indexOf(st0)+7*oc0+dsteps, nm=L[((di%7)+7)%7], oc=Math.floor(di/7), al=midi-(12*(oc+1)+STEPS[nm]);
+  p.querySelector('step').textContent=nm; p.querySelector('octave').textContent=oc;
+  let a=p.querySelector('alter'); if(al){ if(!a){ a=d.createElement('alter'); p.querySelector('step').after(a); } a.textContent=al; } else if(a) a.remove(); }
+// other parts as extra (small) staves under mine, bar by bar
+function staffView(baseXml,others,myTr){ const P=new DOMParser(), d=P.parseFromString(baseXml,'application/xml');
+  const pl=d.querySelector('part-list'), mine=d.querySelector('part'); const myMeas=[...mine.querySelectorAll(':scope > measure')];
+  d.querySelectorAll('multiple-rest').forEach(x=>{ const st=x.parentNode; x.remove(); if(!st.children.length) st.remove(); }); // multi-bar rests can't span two staves
+  others.forEach((o,i)=>{ const od=P.parseFromString(o.xml,'application/xml'), op=od.querySelector('part'); if(!op) return;
+    const id='OC'+(i+2), sh=(+o.tr)-(+myTr), kf=(()=>{ const v=((sh*7)%12+12)%12; return v>6?v-12:v; })();
+    const sp=d.createElement('score-part'); sp.setAttribute('id',id); sp.innerHTML='<part-name></part-name><part-abbreviation></part-abbreviation>'; sp.firstChild.textContent=o.label; sp.lastChild.textContent=o.label; pl.appendChild(sp);
+    const np=d.createElement('part'); np.setAttribute('id',id); const oms=[...op.querySelectorAll(':scope > measure')];
+    myMeas.forEach((mm,k)=>{ const src=oms.find(x=>x.getAttribute('number')===mm.getAttribute('number'))||oms[k]; let m;
+      if(src){ m=d.importNode(src,true); m.querySelectorAll('multiple-rest, lyric, print, direction').forEach(x=>{ const st=x.parentNode; x.remove(); if(st.tagName==='measure-style'&&!st.children.length) st.remove(); });
+        m.querySelectorAll('key fifths').forEach(f=>{ let v=+f.textContent+kf; if(v>7) v-=12; if(v<-7) v+=12; f.textContent=v; });
+        m.querySelectorAll('note').forEach(n=>{ transposePitch(n.querySelector('pitch'),sh,d); n.querySelector('accidental')?.remove(); if(!n.querySelector('cue')&&!n.querySelector('grace')) n.insertBefore(d.createElement('cue'),n.firstChild); }); }
+      else { m=d.createElement('measure'); m.innerHTML='<note><rest measure="yes"/><duration>1</duration><voice>1</voice></note>'; }
+      m.setAttribute('number',mm.getAttribute('number')); if(mm.getAttribute('implicit')) m.setAttribute('implicit',mm.getAttribute('implicit'));
+      np.appendChild(m); });
+    d.querySelector('score-partwise').appendChild(np); });
+  return {xml:new XMLSerializer().serializeToString(d),n:others.length}; }
 function mergeCues(baseXml,others,myTr){
   const P=new DOMParser(), d=P.parseFromString(baseXml,'application/xml');
   const meas=[...d.querySelectorAll('part:first-of-type > measure')];
@@ -817,14 +841,7 @@ function mergeCues(baseXml,others,myTr){
       n.querySelectorAll('tie, lyric').forEach(x=>x.remove()); n.querySelectorAll('notations tied, notations slur').forEach(x=>x.remove());
       const du=n.querySelector('duration'); if(du) du.textContent=String(Math.round(+du.textContent*div/used.e.div));
       const v=n.querySelector('voice'); if(v) v.textContent='1';
-      const p=n.querySelector('pitch'); if(p&&used.o.shift){ // transpose by an interval (keeps sensible spelling: A♯ stays a B♭ where it should)
-        const sh=used.o.shift, L='CDEFGAB', st0=p.querySelector('step').textContent, oc0=+p.querySelector('octave').textContent;
-        const midi=12*(oc0+1)+STEPS[st0]+(+(p.querySelector('alter')?.textContent||0))+sh;
-        const dsteps=Math.sign(sh)*[0,1,1,2,2,3,3,4,5,5,6,6][Math.abs(sh)%12]+Math.trunc(sh/12)*7;
-        const di=L.indexOf(st0)+7*oc0+dsteps, nm=L[((di%7)+7)%7], oc=Math.floor(di/7);
-        const al=midi-(12*(oc+1)+STEPS[nm]); p.querySelector('step').textContent=nm; p.querySelector('octave').textContent=oc;
-        let a=p.querySelector('alter'); if(al){ if(!a){ a=d.createElement('alter'); p.querySelector('step').after(a); } a.textContent=al; } else if(a) a.remove();
-        n.querySelector('accidental')?.remove(); }
+      const p=n.querySelector('pitch'); if(p&&used.o.shift){ transposePitch(p,used.o.shift,d); n.querySelector('accidental')?.remove(); }
       n.insertBefore(d.createElement('cue'),n.firstChild);
       bar?m.insertBefore(n,bar):m.appendChild(n); }
     changed.add(m); }
@@ -834,10 +851,14 @@ function mergeCues(baseXml,others,myTr){
   return {xml:new XMLSerializer().serializeToString(d),n:changed.size}; }
 let ovActive=false;
 function songXml(s){ ovActive=false; const ids=(s.overlay||[]).filter(i=>LIB.find(x=>x.id===i)); if(!ids.length) return s.xml;
-  try{ const r=mergeCues(s.xml,ids.map(i=>{ const o=LIB.find(x=>x.id===i); return {xml:o.xml,tr:(o.settings&&o.settings.tr!=null)?o.settings.tr:trOf(o),label:abbr(o)}; }),(s.settings&&s.settings.tr!=null)?s.settings.tr:trOf(s));
+  try{ const r=(s.ovMode==='staff'?staffView:mergeCues)(s.xml,ids.map(i=>{ const o=LIB.find(x=>x.id===i); return {xml:o.xml,tr:(o.settings&&o.settings.tr!=null)?o.settings.tr:trOf(o),label:abbr(o)}; }),(s.settings&&s.settings.tr!=null)?s.settings.tr:trOf(s));
     ovActive=r.n>0; return r.xml; }catch(e){ dlog('FEJL stiknoder: '+e.message); return s.xml; } }
 function drawOverlayChoices(){ const s=LIB.find(x=>x.id===curId), L=$('ovList'); L.innerHTML=''; if(!s) return;
   const c=partsLike(s); if(!c.length){ L.textContent='Ingen andre stemmer af "'+(s.title||'')+'" i dit bibliotek. Hent f.eks. 1. og 2. stemme fra 📚 Orkestrets lager (samme titel), så kan de vælges her.'; return; }
+  const md=document.createElement('p'); md.innerHTML='Vis som: <label><input type="radio" name="ovm" value="cue"> stiknoder i mine pauser</label> <label><input type="radio" name="ovm" value="staff"> ekstra nodelinje under min stemme</label>';
+  md.querySelector('input[value='+(s.ovMode==='staff'?'staff':'cue')+']').checked=true;
+  md.querySelectorAll('input').forEach(r=>r.onchange=async()=>{ s.ovMode=r.value; await DB.put(s); await openSong(s.id); });
+  L.appendChild(md);
   for(const o of c){ const lb=document.createElement('label'); lb.style.display='block'; lb.innerHTML='<input type="checkbox"> '; lb.append(songLabel(o));
     const cb=lb.querySelector('input'); cb.checked=(s.overlay||[]).includes(o.id);
     cb.onchange=async()=>{ s.overlay=(s.overlay||[]).filter(i=>i!==o.id); if(cb.checked) s.overlay.push(o.id); await DB.put(s); await openSong(s.id); pos.textContent=ovActive?'Andre stemmer vises i dine pauser':'Ingen af dine pausetakter kunne fyldes'; };
