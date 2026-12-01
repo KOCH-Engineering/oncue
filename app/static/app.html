@@ -273,6 +273,9 @@ header.folded #settings{display:none}
 <section id="inf" class="panel" hidden>
   <div class="grid"><label class="blk">Titel <input id="infTitle"></label><label class="blk">Instrument <select id="infInstr"></select></label><label class="blk">Stemme <select id="infVoice"></select></label></div>
   <p><button id="infSave" class="primary">Gem</button> <button id="infExport">Eksportér MusicXML</button> <button id="infDel">Slet sangen</button></p>
+  <h2 style="margin-top:12px">Andre stemmer i mine pauser</h2>
+  <p class="small">Vælg andre stemmer af samme sang. Deres noder vises som små stiknoder i dine pausetakter og spilles svagt med, så du kan følge med og høre, hvornår din indsats kommer.</p>
+  <div id="ovList" class="small"></div>
   <details><summary class="small">Del sangen med en anden bruger (admin)</summary>
     <div class="grid"><label class="blk">Admin-kode <input id="adminCode" type="password" autocomplete="off"></label></div>
     <p><button id="shareMake">Lav delingskode</button> <span id="shareMakeSt" class="small"></span></p>
@@ -783,11 +786,67 @@ function mySnd(s){ const me=ME.get(); return sndOf(me.instr?{instr:me.instr}:s);
 function sndOf(s){ return {'Fløjte':'fl','Piccolofløjte':'fl','Obo':'cl','Klarinet':'cl','Basklarinet':'cl','Altsax':'as','Tenorsax':'ts','Barytonsax':'ts','Horn':'hn','Basun':'tb','Euphonium':'tb','Tuba':'tb'}[instrOf(s||{})]||'tp'; }
 function trOf(s){ const t=INSTR.find(x=>x[0]===instrOf(s||{})); return t?t[1]:-2; }
 function hasValves(){ let n='Trompet'; try{ const s=LIB.find(x=>x.id===curId); if(s) n=instrOf(s); }catch(e){} return ['Trompet','Kornet','Flygelhorn','Andet'].includes(n); }
+// ---- other parts as cue notes in my rest bars
+const normTitle=t=>(t||'').toLowerCase().replace(/\(min kopi\)/g,'').replace(/[^a-z0-9æøå]+/g,' ').trim();
+function partsLike(s){ return LIB.filter(x=>x.id!==s.id&&normTitle(x.title)===normTitle(s.title)); }
+function abbr(x){ const v=voiceOf(x), i=instrOf(x); const a={Trompet:'tpt.',Kornet:'kor.',Flygelhorn:'flh.',Fløjte:'fl.',Klarinet:'kl.',Altsax:'a.sax',Tenorsax:'t.sax',Barytonsax:'b.sax',Horn:'hn.',Basun:'bsn.',Euphonium:'euph.',Tuba:'tuba',Obo:'ob.'}[i]||i.toLowerCase(); return (v?v+' ':'')+a; }
+function mergeCues(baseXml,others,myTr){
+  const P=new DOMParser(), d=P.parseFromString(baseXml,'application/xml');
+  const meas=[...d.querySelectorAll('part:first-of-type > measure')];
+  const STEPS={C:0,D:2,E:4,F:5,G:7,A:9,B:11};
+  // other parts: measure number -> {notes, div}
+  const src=others.map(o=>{ const od=P.parseFromString(o.xml,'application/xml'); let div=1; const map=new Map();
+    for(const m of od.querySelectorAll('part:first-of-type > measure')){ const dv=m.querySelector('attributes divisions'); if(dv) div=+dv.textContent;
+      const ns=[...m.querySelectorAll(':scope > note')].filter(n=>!n.querySelector('grace')&&!n.querySelector('cue')&&(n.querySelector('voice')?.textContent||'1')==='1');
+      map.set(m.getAttribute('number'),{ns,div}); }
+    return {map,shift:(+o.tr)-(+myTr),label:o.label}; });
+  let div=1, fifths=0, lastLabel='', changed=new Set();
+  for(const m of meas){ const dv=m.querySelector('attributes divisions'); if(dv) div=+dv.textContent; const k=m.querySelector('attributes key fifths'); if(k) fifths=+k.textContent;
+    const mine=[...m.querySelectorAll(':scope > note')]; if(!mine.length||mine.some(n=>!n.querySelector('rest'))) { lastLabel=''; continue; }
+    const myDur=mine.reduce((a,n)=>a+(n.querySelector('chord')?0:+(n.querySelector('duration')?.textContent||0)),0);
+    const num=m.getAttribute('number'); let used=null;
+    for(const o of src){ const e=o.map.get(num); if(!e||!e.ns.some(n=>n.querySelector('pitch'))) continue;
+      const tot=e.ns.reduce((a,n)=>a+(n.querySelector('chord')?0:+(n.querySelector('duration')?.textContent||0)),0)*div/e.div;
+      if(myDur&&Math.abs(tot-myDur)>0.01) continue; used={o,e}; break; }
+    if(!used){ lastLabel=''; continue; }
+    // replace my rests with the other part's notes, marked as cue notes and written in my transposition
+    mine.forEach(n=>n.remove()); [...m.querySelectorAll(':scope > backup, :scope > forward')].forEach(x=>x.remove());
+    const bar=m.querySelector(':scope > barline[location=right]');
+    if(used.o.label!==lastLabel){ const dr=d.createElement('direction'); dr.setAttribute('placement','above'); dr.innerHTML='<direction-type><words font-size="9" font-style="italic"></words></direction-type>'; dr.querySelector('words').textContent=used.o.label; bar?m.insertBefore(dr,bar):m.appendChild(dr); lastLabel=used.o.label; }
+    for(const on of used.e.ns){ const n=d.importNode(on,true);
+      n.querySelectorAll('tie, lyric').forEach(x=>x.remove()); n.querySelectorAll('notations tied, notations slur').forEach(x=>x.remove());
+      const du=n.querySelector('duration'); if(du) du.textContent=String(Math.round(+du.textContent*div/used.e.div));
+      const v=n.querySelector('voice'); if(v) v.textContent='1';
+      const p=n.querySelector('pitch'); if(p&&used.o.shift){ // transpose by an interval (keeps sensible spelling: A♯ stays a B♭ where it should)
+        const sh=used.o.shift, L='CDEFGAB', st0=p.querySelector('step').textContent, oc0=+p.querySelector('octave').textContent;
+        const midi=12*(oc0+1)+STEPS[st0]+(+(p.querySelector('alter')?.textContent||0))+sh;
+        const dsteps=Math.sign(sh)*[0,1,1,2,2,3,3,4,5,5,6,6][Math.abs(sh)%12]+Math.trunc(sh/12)*7;
+        const di=L.indexOf(st0)+7*oc0+dsteps, nm=L[((di%7)+7)%7], oc=Math.floor(di/7);
+        const al=midi-(12*(oc+1)+STEPS[nm]); p.querySelector('step').textContent=nm; p.querySelector('octave').textContent=oc;
+        let a=p.querySelector('alter'); if(al){ if(!a){ a=d.createElement('alter'); p.querySelector('step').after(a); } a.textContent=al; } else if(a) a.remove();
+        n.querySelector('accidental')?.remove(); }
+      n.insertBefore(d.createElement('cue'),n.firstChild);
+      bar?m.insertBefore(n,bar):m.appendChild(n); }
+    changed.add(m); }
+  // a multi-bar rest that now contains cue notes is drawn bar by bar
+  let left=0; for(const m of meas){ const mr=m.querySelector('multiple-rest');
+    if(mr){ const n=+mr.textContent; const span=meas.slice(meas.indexOf(m),meas.indexOf(m)+n); if(span.some(x=>changed.has(x))){ const st=mr.parentNode; mr.remove(); if(!st.children.length) st.remove(); } } }
+  return {xml:new XMLSerializer().serializeToString(d),n:changed.size}; }
+let ovActive=false;
+function songXml(s){ ovActive=false; const ids=(s.overlay||[]).filter(i=>LIB.find(x=>x.id===i)); if(!ids.length) return s.xml;
+  try{ const r=mergeCues(s.xml,ids.map(i=>{ const o=LIB.find(x=>x.id===i); return {xml:o.xml,tr:(o.settings&&o.settings.tr!=null)?o.settings.tr:trOf(o),label:abbr(o)}; }),(s.settings&&s.settings.tr!=null)?s.settings.tr:trOf(s));
+    ovActive=r.n>0; return r.xml; }catch(e){ dlog('FEJL stiknoder: '+e.message); return s.xml; } }
+function drawOverlayChoices(){ const s=LIB.find(x=>x.id===curId), L=$('ovList'); L.innerHTML=''; if(!s) return;
+  const c=partsLike(s); if(!c.length){ L.textContent='Ingen andre stemmer af "'+(s.title||'')+'" i dit bibliotek. Hent f.eks. 1. og 2. stemme fra 📚 Orkestrets lager (samme titel), så kan de vælges her.'; return; }
+  for(const o of c){ const lb=document.createElement('label'); lb.style.display='block'; lb.innerHTML='<input type="checkbox"> '; lb.append(songLabel(o));
+    const cb=lb.querySelector('input'); cb.checked=(s.overlay||[]).includes(o.id);
+    cb.onchange=async()=>{ s.overlay=(s.overlay||[]).filter(i=>i!==o.id); if(cb.checked) s.overlay.push(o.id); await DB.put(s); await openSong(s.id); pos.textContent=ovActive?'Andre stemmer vises i dine pauser':'Ingen af dine pausetakter kunne fyldes'; };
+    L.appendChild(lb); } }
 async function openSong(id){
   curDemo=id&&id.startsWith('demo:')?id:''; 
   if(id&&id.startsWith('demo:')){ curId=null; try{ const r=await fetch('demos/'+id.slice(5)+'.musicxml'); if(!r.ok) throw 0; await loadSong(await r.text()); }catch(e){ await loadSong(DEMO); } $('tr').value=-2; $('snd').value=mySnd(null); return; }
   const s=LIB.find(x=>x.id===id); if(!s){ curId=null; await loadSong(DEMO); $('tr').value=-2; $('snd').value=mySnd(null); return; }
-  curId=id; await loadSong(s.xml); applySettings(s);
+  curId=id; await loadSong(songXml(s)); applySettings(s);
   try{ localStorage.setItem('na_last',id); }catch(e){} }
 async function saveCur(xml){ const s=LIB.find(x=>x.id===curId); if(!s) return;
   if(xml) s.xml=xml;
@@ -1079,8 +1138,9 @@ function showSuspects(){ const box=$('edSus'); if(!box) return; box.innerHTML=''
 // a member can make their own copy and edit that – the original is never touched
 const ADM={ get(){ try{ return sessionStorage.getItem('oncue_admin')==='1'; }catch(e){ return false; } }, set(){ try{ sessionStorage.setItem('oncue_admin','1'); }catch(e){} } };
 function isShared(s){ return !!(s&&(s.lib||s.ushared)); }
-$('btnEdit').onclick=async()=>{ if(editMode) return setEdit(false);
+$('btnEdit').onclick=async()=>{ if(editMode){ setEdit(false); const c=LIB.find(x=>x.id===curId); if(c&&(c.overlay||[]).length) await openSong(c.id); return; }
   const s=LIB.find(x=>x.id===curId);
+  if(ovActive&&s){ await loadSong(s.xml); applySettings(s); ovActive=false; } // edit my own part only, never the merged cue notes
   if(isShared(s)&&!ADM.get()){
     if(!confirm('"'+songLabel(s)+'" er en delt stemme fra orkestret, og den kan kun rettes af en admin.\n\nVil du lave din egen kopi, som du kan rette i? Originalen bliver ikke ændret.')) return;
     const c=Object.assign({},s,{id:'s'+Date.now(),title:(s.title||'')+' (min kopi)',created:Date.now()}); delete c.lib; delete c.libUpdated; delete c.usong; delete c.uUpdated; delete c.ushared;
@@ -1176,7 +1236,7 @@ function noteEditor(row,num){
   r2.querySelector('#edNa').onclick=()=>change(acc(0,'natural'),'♮ sat');
   r2.querySelector('#edKey').onclick=()=>change((p,f,n,d2)=>{ setAlter(p,keyAlt(p.querySelector('step').textContent,f),d2); setAcc(n,null,d2); },'Fortegn som fortegnet'); }
 // song details
-$('btnInfo').onclick=()=>{ const s=LIB.find(x=>x.id===curId); if(!s) return;
+$('btnInfo').onclick=()=>{ const s=LIB.find(x=>x.id===curId); if(!s) return; drawOverlayChoices();
   $('infTitle').value=s.title||''; $('infInstr').value=instrOf(s); $('infVoice').value=voiceOf(s)||'—'; $('shareMakeSt').textContent=''; $('inf').hidden=!$('inf').hidden; };
 $('infSave').onclick=async()=>{ const s=LIB.find(x=>x.id===curId); if(!s) return; s.title=$('infTitle').value.trim(); const chg=s.instr!==$('infInstr').value; s.instr=$('infInstr').value; if(chg){ s.settings=Object.assign(s.settings||{},{tr:String(trOf(s)),snd:mySnd(s)}); $('tr').value=trOf(s); $('snd').value=mySnd(s); renderScore(); } s.voice=vVal($('infVoice')); s.part=(s.voice?s.voice+' ':'')+s.instr;
   await DB.put(s); await refreshLib(s.id); $('inf').hidden=true; };
