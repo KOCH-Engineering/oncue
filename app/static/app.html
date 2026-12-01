@@ -970,17 +970,17 @@ function drawMe(u){ $('profNew').hidden=!!u; $('profMe').hidden=!u; try{ localSt
   $('pmCode').textContent=u.shown||u.code; $('pmFirst').value=u.first||u.name||''; $('pmLast').value=u.last||''; $('pmEmail').value=u.email||''; $('pmInstr').value=u.instr||'Trompet'; $('pmVoice').value=u.voice||'—'; $('pmPhone').value=u.phone||'';
   $('pmSongs').innerHTML=''; if(!u.songs.length) $('pmSongs').textContent='(ingen endnu)';
   for(const x of u.songs){ const d=document.createElement('div'); d.textContent='• '+songLabel(x)+(x.src?' ('+x.src+')':''); $('pmSongs').appendChild(d); } }
-$('btnProf').onclick=async()=>{ $('prof').hidden=!$('prof').hidden; if($('prof').hidden) return; $('pnCode').value=code();
-  if(UC.get()){ try{ drawMe(await meApi('me')); }catch(e){ drawMe(null); } } else drawMe(null); };
+$('btnProf').onclick=async()=>{ dlog('profil: åbn/luk, kode '+(UC.get()?'gemt':'ingen')); $('prof').hidden=!$('prof').hidden; if($('prof').hidden) return; $('pnCode').value=code();
+  if(UC.get()){ try{ drawMe(await meApi('me')); }catch(e){ dlog('profil: hent fejlede: '+e.message); drawMe(null); } } else drawMe(null); };
 $('pnGo').onclick=async()=>{ const st=$('pnSt'); st.textContent='Opretter…';
   try{ try{ localStorage.setItem('na_code',$('pnCode').value.trim()); }catch(e){}
     const u=await api('users',{method:'POST',headers:{'X-Access-Code':$('pnCode').value.trim()},body:JSON.stringify({code:$('pnOwn').value.trim(),first:$('pnFirst').value,last:$('pnLast').value,email:$('pnEmail').value,instr:$('pnInstr').value,voice:vVal($('pnVoice')),phone:$('pnPhone').value})});
     UC.set(u.code); profileToDevice(u); drawMe(Object.assign(u,{songs:[]})); st.textContent=''; $('pmWelcome').hidden=false; }
-  catch(e){ st.textContent='⚠️ '+e.message; } };
-$('pnOpen').onclick=async()=>{ const c=$('pnHave').value.trim().toUpperCase(); UC.set(c);
-  try{ const u=await meApi('me'); profileToDevice(u); drawMe(u); userSync(); }catch(e){ UC.set(''); $('pnOpenSt').textContent='⚠️ '+e.message; } };
+  catch(e){ dlog('profil: opret fejlede: '+e.message); st.textContent='⚠️ '+e.message; } };
+$('pnOpen').onclick=async()=>{ const c=$('pnHave').value.trim().toUpperCase(); UC.set(c); dlog('profil: åbn med kode ('+c.length+' tegn)');
+  try{ const u=await meApi('me'); profileToDevice(u); drawMe(u); userSync(); }catch(e){ dlog('profil: åbn fejlede: '+e.message); UC.set(''); $('pnOpenSt').textContent='⚠️ '+e.message; } };
 $('pmSave').onclick=async()=>{ try{ const u=await meApi('me',{method:'PUT',body:JSON.stringify({first:$('pmFirst').value,last:$('pmLast').value,email:$('pmEmail').value,instr:$('pmInstr').value,voice:vVal($('pmVoice')),phone:$('pmPhone').value})});
-  profileToDevice(u); $('pmSt').textContent='✅ Gemt'; }catch(e){ $('pmSt').textContent='⚠️ '+e.message; } };
+  profileToDevice(u); $('pmSt').textContent='✅ Gemt'; dlog('profil: gemt'); }catch(e){ dlog('profil: gem fejlede: '+e.message); $('pmSt').textContent='⚠️ '+e.message; } };
 $('pmSync').onclick=()=>userSync(false);
 // QR code with a login link: scan it with another device's camera to open OnCue logged in to this profile
 $('pmQr').onclick=()=>{ const box=$('pmQrBox'); if(!box.hidden){ box.hidden=true; return; }
@@ -991,7 +991,7 @@ $('pmQr').onclick=()=>{ const box=$('pmQrBox'); if(!box.hidden){ box.hidden=true
 $('pmCopyCode').onclick=async()=>{ try{ await navigator.clipboard.writeText($('pmCode').textContent||UC.get()); $('pmCodeSt').textContent='✅ Koden er kopieret'; }catch(e){} };
 $('pmNewCode').addEventListener('keydown',e=>{ if(e.key==='Enter') $('pmCodeGo').click(); });
 $('pmCodeGo').onclick=async()=>{ const st=$('pmCodeSt'); try{ const u=await meApi('me/code',{method:'POST',body:JSON.stringify({code:$('pmNewCode').value.trim()})});
-  UC.set(u.code); $('pmCode').textContent=u.shown||u.code; $('pmNewCode').value=''; st.textContent='✅ Din kode er nu '+(u.shown||u.code)+' (store/små bogstaver er ligegyldige)'; if(!$('pmQrBox').hidden){ $('pmQrBox').hidden=true; $('pmQr').onclick(); } }catch(e){ st.textContent='⚠️ '+e.message; } };
+  UC.set(u.code); $('pmCode').textContent=u.shown||u.code; $('pmNewCode').value=''; st.textContent='✅ Din kode er nu '+(u.shown||u.code)+' (store/små bogstaver er ligegyldige)'; if(!$('pmQrBox').hidden){ $('pmQrBox').hidden=true; $('pmQr').onclick(); } dlog('profil: kode skiftet'); }catch(e){ dlog('profil: kodeskift fejlede: '+e.message); st.textContent='⚠️ '+e.message; } };
 $('pmUp').onclick=async()=>{ const own=LIB.filter(s=>!isShared(s)&&!s.usong); const st=$('pmSt');
   if(!own.length){ st.textContent='Alle dine egne sange ligger allerede i profilen.'; return; }
   st.textContent='Gemmer '+own.length+' sang'+(own.length>1?'e':'')+'…'; for(const s of own) await backupToProfile(s);
