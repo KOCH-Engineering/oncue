@@ -433,9 +433,14 @@ let osmdReadyRes; const osmdReady=new Promise(r=>osmdReadyRes=r);
 }catch(e){document.getElementById('score').textContent='Kunne ikke vise noderne (afspilning virker stadig).'; osmdReadyRes();}})();
 function cursorTo(q){ // q in quarters
   if(!osmd) return; const c=osmd.cursor;
-  try{ const w=q/4; let ts=c.iterator.currentTimeStamp.RealValue;
-    if(ts>w+1e-6){c.reset(); ts=c.iterator.currentTimeStamp.RealValue;}
-    while(!c.iterator.EndReached){ const it=c.iterator.clone(); it.moveToNext(); if(it.EndReached||it.currentTimeStamp.RealValue>w+1e-6) break; c.next(); }
+  try{ // find the bar by its number, then the beat inside it – OSMD's global timestamps can drift from ours
+    // (multi-bar rests, time changes), which put the cursor several bars off in long pieces
+    let m=null; for(const x of S.measures){ if(x.start<=q+1e-6) m=x; else break; } if(!m) return;
+    const rel=(q-m.start)/4, num=m.num;
+    const key=it=>{ const cm=it.CurrentMeasure; return cm?[cm.MeasureNumber, it.currentTimeStamp.RealValue-cm.AbsoluteTimestamp.RealValue]:[1e9,0]; };
+    const before=it=>{ const [n,r]=key(it); return n<num||(n===num&&r<=rel+1e-6); };
+    if(!before(c.iterator)) c.reset();
+    while(!c.iterator.EndReached){ const it=c.iterator.clone(); it.moveToNext(); if(it.EndReached||!before(it)) break; c.next(); }
     const el=c.cursorElement, rr=el.getBoundingClientRect(), top=(document.querySelector('header').offsetHeight||0)+60;
     if(!mark&&Date.now()-userScrollT>4000&&(rr.top<top||rr.bottom>innerHeight-20)) el.scrollIntoView({block:'center',behavior:'smooth'});
   }catch(e){}
@@ -523,7 +528,7 @@ function stop(){ playing=false; timers.forEach(clearTimeout); timers=[]; if(mast
 let playGen=0; // each call to play() gets a number; an older call still waiting for sounds must not start too
 async function play(startAt,noCount,quick,atBeat){
   dlog('play(fra='+startAt+(noCount?' ingen-indtælling':'')+(quick?' hurtig':'')+(atBeat?' slag='+(+atBeat).toFixed(2):'')+' tempo='+tempo.value+')');
-  stop(); const gen=++playGen; ctx(); playing=true; pausedAt=null; playIcon(true); showStartBtn(null); boxAt('barPick',null);
+  stop(); const gen=++playGen; ctx(); playing=true; pausedAt=null; playIcon(true); showStartBtn(null); if(pickNum!==+(startAt??from.value)&&!(atBeat>0)) { boxAt('barPick',null); pickNum=null; }
   const sc=document.getElementById('snd').value, useS=sc!=='syn';
   if(useS){ pos.textContent='♪…';
     try{ const j=await loadSF(sc); if(!playing||gen!==playGen) return;
@@ -651,15 +656,16 @@ document.getElementById('score').addEventListener('mousemove',e=>{ if(Date.now()
 document.getElementById('score').addEventListener('mouseleave',()=>{ lastMouse=null; boxAt('barHover',null); });
 let touchT=0; document.getElementById('score').addEventListener('touchstart',()=>{ touchT=Date.now(); boxAt('barHover',null); },{passive:true});
 addEventListener('resize',()=>{ boxAt('barHover',null); boxAt('barPick',null); });
+let pickNum=null; // the bar the user picked: its green frame stays while playing from it
 function showStartBtn(n){ const f=document.getElementById('fstart'); if(n==null){ f.hidden=true; return; } f.textContent='▶ Spil fra takt '+n; f.hidden=false; }
 document.getElementById('fstart').onclick=()=>{ showStartBtn(null); boxAt('barPick',null); play(Math.max(S.first,+from.value)); };
 document.getElementById('score').addEventListener('click',e=>{ try{
   const b=barAt(e.clientX,e.clientY); if(!b||!M(b.num)) return; const hit=b.num; dlog('klik på takt '+hit);
   if(typeof editMode!=='undefined'&&editMode){ openEditor(hit); return; }
   if(playing&&runAt(hit)&&runAt(hit)===runAt(curM)){ nextEntry(); return; }
-  if(playing){ play(hit,true); return; }
+  if(playing){ boxAt('barPick',b,'barbox pick'); pickNum=hit; play(hit,true); return; }
   // a bar chosen while paused replaces the pause position, so ▶ starts from what you see
-  pausedAt=null; playIcon(false); from.value=hit; pos.textContent='Fra takt '+hit; cursorTo(M(hit).start); boxAt('barPick',b,'barbox pick'); showStartBtn(hit);
+  pausedAt=null; playIcon(false); from.value=hit; pos.textContent='Fra takt '+hit; cursorTo(M(hit).start); boxAt('barPick',b,'barbox pick'); pickNum=hit; showStartBtn(hit);
  }catch(err){} });
 // settings that change the sound or timing take effect at once: restart from the current bar
 for(const id of ['snd','tr','swing','click','cues','blink']) document.getElementById(id).addEventListener('change',()=>{ if(playing) play(Math.max(S.first,curM),true); });
@@ -675,7 +681,7 @@ document.getElementById('next').onclick=nextEntry; document.getElementById('next
 async function loadSong(x,name){ dlog('indlæs sang '+(name||'')); await osmdReady; stop(); try{ S=parse(x); buildRuns(); }catch(err){ pos.textContent='Kunne ikke læse filen'; return; }
   applySong(); if(!S.title&&name) document.getElementById('ttl').textContent=name; pos.textContent='Takt –'; curM=0;
   curXML=x; await renderScore(); }
-document.getElementById('stop').onclick=()=>{ dlog('knap ■ stop'); stop(); pausedAt=null; playIcon(false); curM=0; pos.textContent='Takt –'; try{ cursorTo(M(Math.max(S.first,+from.value)).start); }catch(e){} };
+document.getElementById('stop').onclick=()=>{ dlog('knap ■ stop'); stop(); boxAt('barPick',null); pickNum=null; pausedAt=null; playIcon(false); curM=0; pos.textContent='Takt –'; try{ cursorTo(M(Math.max(S.first,+from.value)).start); }catch(e){} };
 
 // ================= library (IndexedDB on this device) =================
 const DB={ db:null,
