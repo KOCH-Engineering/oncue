@@ -140,12 +140,76 @@ def autofix(tree: ET.ElementTree, title: str, part_name: str, tempo: int | None)
 
 
 # ---------------------------------------------------------------- worker
+# Jobs are kept on disk (/data/jobs/<id>) until the result is fetched, so a restart – e.g. an automatic
+# update from Portainer – doesn't lose them: the new container picks up unfinished jobs and runs them again.
+JOBS_DIR = os.environ.get("JOBS_DIR", os.path.join(os.environ.get("DATA_DIR", "/data"), "jobs"))
+
+
+_stopping = threading.Event()   # set on shutdown: an interrupted job is left on disk to be resumed
+
+
+@app.on_event("shutdown")
+def _on_shutdown():
+    _stopping.set()
+
+
+def _jdir(jid: str) -> str:
+    return os.path.join(JOBS_DIR, re.sub(r"[^a-f0-9]", "", jid)[:40])
+
+
+def _job_save_inputs(jid: str, job: dict):
+    d = _jdir(jid); os.makedirs(d, exist_ok=True)
+    names = []
+    for i, (name, data) in enumerate(job["uploads"]):
+        fn = f"in{i:02d}" + (".pdf" if data[:4] == b"%PDF" else ".img"); names.append([name, fn])
+        with open(os.path.join(d, fn), "wb") as f:
+            f.write(data)
+    with open(os.path.join(d, "job.json"), "w", encoding="utf-8") as f:
+        json.dump({k: job.get(k) for k in ("t", "title", "part", "tempo", "sel")} | {"names": names}, f)
+
+
+def _job_save_result(jid: str, job: dict):
+    d = _jdir(jid)
+    if not os.path.isdir(d):
+        return
+    with open(os.path.join(d, "result.json"), "w", encoding="utf-8") as f:
+        json.dump({k: job.get(k) for k in ("t", "state", "msg", "xml", "info", "pages")}, f)
+    for fn in os.listdir(d):
+        if fn.startswith("in"):
+            os.remove(os.path.join(d, fn))
+
+
+def _jobs_recover():
+    os.makedirs(JOBS_DIR, exist_ok=True)
+    for jid in sorted(os.listdir(JOBS_DIR), key=lambda x: os.path.getmtime(os.path.join(JOBS_DIR, x))):
+        d = _jdir(jid)
+        try:
+            if os.path.exists(os.path.join(d, "result.json")):
+                with open(os.path.join(d, "result.json"), encoding="utf-8") as f:
+                    jobs[jid] = json.load(f)
+            elif os.path.exists(os.path.join(d, "job.json")):
+                with open(os.path.join(d, "job.json"), encoding="utf-8") as f:
+                    meta = json.load(f)
+                ups = []
+                for name, fn in meta.pop("names"):
+                    with open(os.path.join(d, fn), "rb") as f:
+                        ups.append((name, f.read()))
+                jobs[jid] = meta | {"state": "queued", "msg": "Serveren blev genstartet – genkendelsen er startet forfra…",
+                                    "dir": tempfile.mkdtemp(prefix="omr_"), "uploads": ups}
+                work.put(jid)
+            else:
+                shutil.rmtree(d, ignore_errors=True)
+        except Exception as e:  # noqa: BLE001
+            print("could not recover job", jid, e, flush=True)
+            shutil.rmtree(d, ignore_errors=True)
+
+
 def run_job(jid: str):
     job = jobs[jid]
     d = job["dir"]
     try:
         pages = []
-        sel = job.pop("sel", None) or []
+        sel = job.get("sel") or []
         for i, (name, data) in enumerate(job.pop("uploads")):
             only = [int(x) for x in (sel[i] if i < len(sel) else "").split(",") if x.strip().isdigit()]
             pages += to_pages(name, data, d, len(pages), only or None)
@@ -157,6 +221,8 @@ def run_job(jid: str):
             job.update(state="running", page=i + 1, msg=f"Genkender side {i + 1} af {len(pages)}…")
             r = subprocess.run(["homr", p], cwd=d, capture_output=True, text=True, timeout=HOMR_TIMEOUT)
             x = os.path.splitext(p)[0] + ".musicxml"
+            if r.returncode < 0 or _stopping.is_set():
+                raise InterruptedError("stopped")
             if r.returncode != 0 or not os.path.exists(x):
                 raise RuntimeError(f"OMR fejlede på side {i + 1}: " + (r.stderr or r.stdout)[-400:])
             xmls.append(x)
@@ -164,10 +230,21 @@ def run_job(jid: str):
         info = autofix(tree, job["title"], job["part"], job["tempo"])
         buf = io.BytesIO(); tree.write(buf, encoding="UTF-8", xml_declaration=True)
         job.update(state="done", msg="Færdig", xml=buf.getvalue().decode("utf-8"), info=info)
+    except InterruptedError:
+        job.update(state="queued", msg="Serveren genstarter – genkendelsen fortsætter om lidt…")
+        shutil.rmtree(d, ignore_errors=True)
+        return  # inputs stay in /data/jobs and the next container resumes the job
     except Exception as e:  # noqa: BLE001
+        if _stopping.is_set():
+            shutil.rmtree(d, ignore_errors=True)
+            return
         job.update(state="error", msg=str(e))
     finally:
         shutil.rmtree(d, ignore_errors=True)
+    try:
+        _job_save_result(jid, job)
+    except OSError as e:
+        print("could not save job result", jid, e, flush=True)
 
 
 def worker():
@@ -182,11 +259,13 @@ def janitor():
         time.sleep(300)
         now = time.time()
         with lock:
-            for k in [k for k, j in jobs.items() if now - j["t"] > JOB_TTL]:
+            for k in [k for k, j in jobs.items() if now - j["t"] > JOB_TTL and j.get("state") in ("done", "error")]:
                 shutil.rmtree(jobs[k].get("dir", ""), ignore_errors=True)
+                shutil.rmtree(_jdir(k), ignore_errors=True)
                 jobs.pop(k, None)
 
 
+_jobs_recover()
 threading.Thread(target=worker, daemon=True).start()
 threading.Thread(target=janitor, daemon=True).start()
 
@@ -270,6 +349,10 @@ async def convert(files: list[UploadFile] = File(...), title: str = Form(""), pa
         jobs[jid] = {"t": time.time(), "state": "queued", "msg": "I kø…", "dir": tempfile.mkdtemp(prefix="omr_"),
                      "uploads": ups, "title": title.strip(), "part": part.strip(), "tempo": t,
                      "sel": (json.loads(sel) if sel.startswith("[") else [])}
+        try:
+            _job_save_inputs(jid, jobs[jid])
+        except OSError as e:
+            print("could not save job to disk", jid, e, flush=True)
     work.put(jid)
     return {"id": jid, "ahead": work.qsize() - 1}
 
@@ -486,6 +569,7 @@ def job_status(jid: str, x_access_code: str | None = Header(None)):
     if j["state"] in ("done", "error"):
         out["xml"] = j.get("xml"); out["info"] = j.get("info")
         jobs.pop(jid, None)  # nothing is kept on the server once fetched
+        shutil.rmtree(_jdir(jid), ignore_errors=True)
     return JSONResponse(out)
 
 

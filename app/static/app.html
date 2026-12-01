@@ -905,7 +905,10 @@ $('impGo').onclick=async()=>{
     const {id,ahead}=await r.json(); setStatus(ahead>0?'I kø ('+ahead+' foran)…':'Starter genkendelse…');
     const t0=Date.now();
     for(;;){ await new Promise(r=>setTimeout(r,3000));
-      const q=await fetch('api/jobs/'+id,{headers:{'X-Access-Code':$('code').value.trim()}});
+      let q; try{ q=await fetch('api/jobs/'+id,{headers:{'X-Access-Code':$('code').value.trim()}}); }catch(e){ q=null; }
+      // while the server restarts (e.g. an automatic update) keep waiting – the job is kept on disk and resumes
+      if(!q||q.status>=500){ if(Date.now()-t0>45*60*1000) throw new Error('Serveren svarer ikke – prøv igen senere.');
+        setStatus('Serveren genstarter (måske en opdatering) – venter, genkendelsen fortsætter bagefter… ('+Math.round((Date.now()-t0)/1000)+' s)'); continue; }
       if(q.status===404) throw new Error('Serveren er blevet genstartet (måske en ny version af OnCue), så genkendelsen blev afbrudt. Dine sider er her stadig – tryk Genkend noder igen.');
       if(!q.ok) throw new Error('Mistede forbindelsen til serveren ('+q.status+') – tryk Genkend noder igen.');
       const j=await q.json(); setStatus(j.msg+' ('+Math.round((Date.now()-t0)/1000)+' s)');
