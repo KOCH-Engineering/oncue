@@ -190,12 +190,31 @@ threading.Thread(target=janitor, daemon=True).start()
 
 
 # ---------------------------------------------------------------- API
+_latest = {"t": 0, "sha": ""}
+def latest_built():
+    """Newest image GitHub has built: the sha tag the workflow writes into docker-compose.yml on main (cached 3 min)."""
+    import urllib.request
+    if time.time() - _latest["t"] > 180:
+        _latest["t"] = time.time()
+        try:
+            u = os.environ.get("ONCUE_COMPOSE_URL", "https://raw.githubusercontent.com/KOCH-Engineering/oncue/main/docker-compose.yml")
+            txt = urllib.request.urlopen(u, timeout=4).read().decode()
+            m = re.search(r"image:\s*\S+:sha-([0-9a-f]{7,40})", txt)
+            _latest["sha"] = m.group(1) if m else ""
+        except Exception:
+            pass
+    return _latest["sha"]
+
+
 @app.get("/api/version")
 def version():
     sha = os.environ.get("ONCUE_SHA", "dev")
+    new = latest_built() if sha != "dev" else ""
+    upd = bool(new) and not new.startswith(sha[:7])
     return {"build": os.environ.get("ONCUE_BUILD", "0"), "sha": sha, "short": sha[:7],
             "date": os.environ.get("ONCUE_BUILD_DATE", ""),
-            "url": f"https://github.com/KOCH-Engineering/oncue/commit/{sha}" if sha != "dev" else ""}
+            "url": f"https://github.com/KOCH-Engineering/oncue/commit/{sha}" if sha != "dev" else "",
+            "update": upd, "latest": new[:7] if upd else ""}
 
 
 @app.get("/api/ping")
