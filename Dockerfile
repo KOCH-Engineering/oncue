@@ -18,5 +18,5 @@ ARG BUILD_NUM=0
 ARG BUILD_DATE=
 ENV ONCUE_SHA=$GIT_SHA ONCUE_BUILD=$BUILD_NUM ONCUE_BUILD_DATE=$BUILD_DATE
 EXPOSE 8000
-HEALTHCHECK --interval=60s --timeout=5s --start-period=60s --start-interval=3s CMD python -c "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8000/manifest.webmanifest')" || exit 1
+HEALTHCHECK --interval=15s --timeout=5s --start-period=20s CMD python -c "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8000/manifest.webmanifest')" || exit 1
 CMD ["uvicorn", "server:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers"]
