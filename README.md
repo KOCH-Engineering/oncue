@@ -38,7 +38,6 @@ Efter det første build skal imaget gøres offentligt, så Portainer kan hente d
 8. **Environment variables** → **+ Add an environment variable**:
    - `ACCESS_CODE` = jeres orkesterkode
    - `ONCUE_PORT` = `8090` (eller en anden ledig port)
-   - `TUNNEL_TOKEN` = token fra Cloudflare (se afsnittet om Cloudflare Tunnel nedenfor)
    - `ADMIN_CODE` = din egen admin-kode (bruges til at dele sange med andre)
 9. Tryk **Deploy the stack**.
 10. Under **Containers** skal `oncue` stå som **running**.
@@ -53,24 +52,14 @@ Sangene på telefonerne bliver ikke berørt af opdateringer.
 ---
 
 ## Cloudflare Tunnel – https://oncue.kocheng.dk
-Stacken indeholder en `cloudflared`-container (`oncue-tunnel`), der sender `https://oncue.kocheng.dk` ind til OnCue uden at åbne porte i routeren. Med HTTPS virker appen også offline og kan bruges hjemmefra af hele orkestret.
+OnCue bruger den Cloudflare-tunnel (cloudflared), der allerede kører på Pi'en. Der skal kun tilføjes et nyt public hostname:
+1. Åbn `https://one.dash.cloudflare.com` → **Networks** → **Tunnels**.
+2. Tryk på din eksisterende tunnel → **Edit** → fanen **Public Hostname** → **+ Add a public hostname**.
+3. **Subdomain**: `oncue` · **Domain**: `kocheng.dk` · **Path**: (tom)
+4. **Service Type**: `HTTP` · **URL**: `<Pi-IP>:8090` (samme form som dine andre containere; kører cloudflared i samme Docker-netværk som OnCue, kan `oncue:8000` bruges i stedet)
+5. **Save hostname**. Åbn `https://oncue.kocheng.dk`.
 
-**Opret tunnelen (én gang):**
-1. Åbn `https://one.dash.cloudflare.com` og log ind.
-2. **Networks** → **Tunnels** → **+ Create a tunnel**.
-3. Vælg **Cloudflared** → **Next**.
-4. **Tunnel name**: `oncue` → **Save tunnel**.
-5. Under **Choose your environment** vælg **Docker**. Kopiér den lange token efter `--token` i kommandoen (start med `eyJ…`). Kør ikke kommandoen – containeren ligger i stacken.
-6. Tryk **Next**.
-7. **Public hostname**:
-   - **Subdomain**: `oncue`
-   - **Domain**: `kocheng.dk`
-   - **Path**: (tom)
-   - **Service Type**: `HTTP`
-   - **URL**: `oncue:8000`
-8. Tryk **Save tunnel**.
-9. Læg tokenen ind i Portainer som miljøvariablen `TUNNEL_TOKEN` (se ovenfor), og tryk **Update the stack**.
-10. Når `oncue-tunnel` kører, står tunnelen som **Healthy** i Cloudflare, og `https://oncue.kocheng.dk` viser forsiden.
+Med HTTPS virker appen også offline og kan bruges hjemmefra af hele orkestret.
 
 ## Brug
 1. Åbn Safari på iPhone/iPad: `https://oncue.kocheng.dk` (eller på hjemmenettet `http://<Pi-IP>:8090`) → tryk **▶ Åbn OnCue**
@@ -111,7 +100,6 @@ OnCue læser kun filen og skriver aldrig noget tilbage til Box. OMR-serveren sle
 | `ACCESS_CODE` | (tom = ingen kode) | Orkesterkode til OMR-serveren |
 | `ONCUE_PORT` | 8090 | Port på Pi'en |
 | `ADMIN_CODE` | (tom = deling slået fra) | Admin-kode til at lave delingskoder |
-| `TUNNEL_TOKEN` | – | Token til Cloudflare Tunnel |
 | `SHARE_TTL` | 604800 | Sekunder en delingskode virker (7 dage) |
 | `MAX_PAGES` | 12 | Højst sider pr. upload |
 | `MAX_SIDE` | 3600 | Større fotos bliver skaleret ned (px) |

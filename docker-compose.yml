@@ -20,16 +20,6 @@ services:
         limits:
           memory: 3g
 
-  # Cloudflare Tunnel -> https://oncue.kocheng.dk (public hostname service: http://oncue:8000)
-  cloudflared:
-    image: cloudflare/cloudflared:latest
-    container_name: oncue-tunnel
-    restart: unless-stopped
-    command: tunnel --no-autoupdate run
-    environment:
-      TUNNEL_TOKEN: "${TUNNEL_TOKEN}"
-    depends_on:
-      - oncue
 
 volumes:
   oncue-data:
