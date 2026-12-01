@@ -551,6 +551,7 @@ async function play(startAt,noCount,quick,atBeat){
       timers.push(setTimeout(()=>cursorTo(q),Math.max(0,(st-ac.currentTime)*1000))); } }
   segs=[]; for(const r of runs){ const ms=list.filter(m=>m.num>=r.a&&m.num<=r.b&&!short(m)); if(!ms.length) continue;
     const first=ms[0], last=ms[ms.length-1]; segs.push({r,ms,t1:t0+off[first.num]*spq,t2:t0+(off[last.num]+last.beats)*spq}); }
+  if(!(atBeat>0)) cursorTo(list[0].start); // the cursor starts where the music starts
   if(!raf) raf=requestAnimationFrame(pTick);
   const sounding=q=>S.notes.some(n=>n.t<=q+1e-6&&q<n.t+n.dur-1e-6);
   for(const m of list){ const st=t0+off[m.num]*spq, sh=short(m);
@@ -645,7 +646,8 @@ document.getElementById('score').addEventListener('click',e=>{ try{
   if(typeof editMode!=='undefined'&&editMode){ openEditor(hit); return; }
   if(playing&&runAt(hit)&&runAt(hit)===runAt(curM)){ nextEntry(); return; }
   if(playing){ play(hit,true); return; }
-  from.value=hit; pos.textContent='Fra takt '+hit; cursorTo(M(hit).start); boxAt('barPick',b,'barbox pick'); showStartBtn(hit);
+  // a bar chosen while paused replaces the pause position, so ▶ starts from what you see
+  pausedAt=null; playIcon(false); from.value=hit; pos.textContent='Fra takt '+hit; cursorTo(M(hit).start); boxAt('barPick',b,'barbox pick'); showStartBtn(hit);
  }catch(err){} });
 // settings that change the sound or timing take effect at once: restart from the current bar
 for(const id of ['snd','tr','swing','click','cues','blink']) document.getElementById(id).addEventListener('change',()=>{ if(playing) play(Math.max(S.first,curM),true); });
