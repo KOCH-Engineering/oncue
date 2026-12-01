@@ -74,6 +74,8 @@ input[type=number]{width:64px}
 .thumb .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:3px 0}
 .thumb button{padding:2px 7px;font-size:13px;margin:0 1px}
 .grid .wide{grid-column:span 2}@media (max-width:520px){.grid .wide{grid-column:auto}}
+.pcard{border:1px solid #e3e8f2;border-radius:12px;padding:10px 14px;margin:10px 0;background:#fbfcff}.pcard h3{margin:2px 0 6px;font-size:16px}
+.coderow{display:flex;gap:8px;max-width:560px}.coderow input{flex:1;min-width:0}
 .welcome{background:#e8f5ec;border:1px solid #9fd3b0;border-radius:10px;padding:10px 14px;margin:6px 0 12px}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin:10px 0}
 label.blk{flex-direction:column;align-items:stretch}
@@ -211,21 +213,23 @@ header.folded #settings{display:none}
       • Får du ny telefon eller rydder browseren, får du alt tilbage med koden.<br>
       • Har du glemt den, kan orkestrets admin finde den for dig.</div>
     <p id="pmAdm" class="small" hidden>🛠️ Du er admin i OnCue – admin-funktionerne virker med din egen kode (admin-koden er ikke nødvendig).</p>
-    <p>Din personlige kode: <b id="pmCode" style="font-size:22px;letter-spacing:3px"></b> <span class="small">– skriv den ned. Brug den til at åbne din profil på en anden telefon eller iPad.</span>
-      <button id="pmQr">📱 Vis QR-kode</button> <button id="pmCodeOpen">✏️ Skift kode</button></p>
-    <div id="pmQrBox" class="welcome" hidden style="text-align:center"><div id="pmQrImg"></div>
-      <p class="small">Scan med kameraet på din telefon eller iPad – så åbner OnCue og logger ind på din profil.<br>Vis den kun for dig selv: koden giver adgang til din profil.</p></div>
-    <div class="grid"><label class="blk">Fornavn <input id="pmFirst" autocomplete="given-name"></label>
-    <label class="blk">Efternavn <input id="pmLast" autocomplete="family-name"></label>
-    <label class="blk wide">E-mail (valgfri) <input id="pmEmail" type="email" autocomplete="email"></label>
-    <label class="blk">Instrument <select id="pmInstr"></select></label><label class="blk">Stemme <select id="pmVoice"></select></label>
-    <label class="blk">Telefon (valgfri) <input id="pmPhone" inputmode="tel"></label></div>
-    <p><button id="pmSave" class="primary">Gem</button> <button id="pmSync">🔄 Hent mine sange</button> <button id="pmUp">⬆️ Gem denne enheds sange i profilen</button> <span id="pmSt" class="small"></span></p>
-    <details id="pmCodeBox" style="margin:4px 0 10px"><summary class="small">Skift til en kode, du kan huske</summary>
-      <div class="grid"><label class="blk wide">Ny kode <input id="pmNewCode" autocapitalize="characters" autocomplete="off" placeholder="f.eks. KOCH-TROMPET3"></label></div>
-      <p><button id="pmCodeGo">Skift kode</button> <span id="pmCodeSt" class="small"></span></p>
-      <p class="small">Mindst 6 tegn: bogstaver, tal eller bindestreg. Den gamle kode holder op med at virke – log ind med den nye på dine andre enheder.</p></details>
-    <p class="small" style="margin-bottom:4px">Mine sange på serveren:</p><div id="pmSongs" class="small"></div>
+    <div class="pcard"><h3>🔑 Din kode</h3>
+      <p style="margin:4px 0"><b id="pmCode" style="font-size:26px;letter-spacing:3px"></b>
+        <button id="pmQr">📱 QR-kode</button> <button id="pmCopyCode">📋 Kopiér</button></p>
+      <p class="small" style="margin:2px 0 8px">Din nøgle til profilen: brug den (eller QR-koden) til at åbne profilen på din telefon, iPad eller en ny enhed. Vis den kun for dig selv.</p>
+      <div id="pmQrBox" class="welcome" hidden style="text-align:center"><div id="pmQrImg"></div>
+        <p class="small">Scan med kameraet på din telefon eller iPad – så åbner OnCue og logger ind på din profil.</p></div>
+      <div class="coderow"><input id="pmNewCode" autocapitalize="characters" autocomplete="off" placeholder="Ny kode, du kan huske – f.eks. KOCH-TROMPET3"><button id="pmCodeGo">Skift kode</button></div>
+      <p class="small" style="margin:2px 0">Mindst 6 tegn: bogstaver, tal eller bindestreg. Den gamle kode holder op med at virke. <span id="pmCodeSt"></span></p></div>
+    <div class="pcard"><h3>📝 Dine oplysninger</h3>
+      <div class="grid"><label class="blk">Fornavn <input id="pmFirst" autocomplete="given-name"></label>
+      <label class="blk">Efternavn <input id="pmLast" autocomplete="family-name"></label>
+      <label class="blk wide">E-mail (valgfri) <input id="pmEmail" type="email" autocomplete="email"></label>
+      <label class="blk">Instrument <select id="pmInstr"></select></label><label class="blk">Stemme <select id="pmVoice"></select></label>
+      <label class="blk">Telefon (valgfri) <input id="pmPhone" inputmode="tel"></label></div>
+      <p><button id="pmSave" class="primary">Gem</button> <span id="pmSt" class="small"></span></p></div>
+    <div class="pcard"><h3>🎵 Dine sange på serveren</h3><div id="pmSongs" class="small"></div>
+      <p><button id="pmSync">🔄 Hent mine sange</button> <button id="pmUp">⬆️ Gem denne enheds sange i profilen</button></p></div>
     <p><button id="pmOut">Log ud på denne enhed</button></p>
   </div>
   <details id="admBox" style="margin-top:12px"><summary class="small">🛠️ Admin: brugere</summary>
@@ -979,7 +983,8 @@ $('pmQr').onclick=()=>{ const box=$('pmQrBox'); if(!box.hidden){ box.hidden=true
   try{ const q=qrcode(0,'M'); q.addData(url); q.make(); $('pmQrImg').innerHTML=q.createSvgTag({cellSize:6,margin:3,scalable:false}); }
   catch(e){ $('pmQrImg').textContent='Kunne ikke lave QR-koden: '+e.message; }
   box.hidden=false; };
-$('pmCodeOpen').onclick=()=>{ const d=$('pmCodeBox'); d.open=true; d.scrollIntoView({behavior:'smooth',block:'center'}); $('pmNewCode').focus(); };
+$('pmCopyCode').onclick=async()=>{ try{ await navigator.clipboard.writeText(UC.get()); $('pmCodeSt').textContent='✅ Koden er kopieret'; }catch(e){} };
+$('pmNewCode').addEventListener('keydown',e=>{ if(e.key==='Enter') $('pmCodeGo').click(); });
 $('pmCodeGo').onclick=async()=>{ const st=$('pmCodeSt'); try{ const u=await meApi('me/code',{method:'POST',body:JSON.stringify({code:$('pmNewCode').value.trim()})});
   UC.set(u.code); $('pmCode').textContent=u.code; $('pmNewCode').value=''; st.textContent='✅ Din kode er nu '+u.code; if(!$('pmQrBox').hidden){ $('pmQrBox').hidden=true; $('pmQr').onclick(); } }catch(e){ st.textContent='⚠️ '+e.message; } };
 $('pmUp').onclick=async()=>{ const own=LIB.filter(s=>!isShared(s)&&!s.usong); const st=$('pmSt');
