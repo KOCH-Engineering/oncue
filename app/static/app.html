@@ -472,7 +472,9 @@ function markAcc(){ const NS='http://www.w3.org/2000/svg';
     const ci=document.createElementNS(NS,'circle'); ci.setAttribute('cx',cx); ci.setAttribute('cy',cy); ci.setAttribute('r',r);
     ci.setAttribute('stroke','#000'); ci.setAttribute('stroke-width',0.9); ci.setAttribute('fill',c[1]==='\u200b'?'#000':'#fff');
     t.parentNode.insertBefore(ci,t); t.setAttribute('fill-opacity','0'); t.style.fillOpacity=0; } }
-async function renderScore(){ try{ const fm=hasValves()?document.getElementById('fing').value:'off'; let x=fm!=='off'?addFingering(curXML,fm):curXML;
+// frames drawn over the score (picked bar / hover) belong to the old layout: drop them whenever the score is redrawn or moved
+function clearBarBoxes(){ for(const id of ['barPick','barHover']){ const e=document.getElementById(id); if(e){ e.hidden=true; e.classList.remove('fade'); } } try{ pickNum=null; }catch(e){} }
+async function renderScore(){ clearBarBoxes(); try{ const fm=hasValves()?document.getElementById('fing').value:'off'; let x=fm!=='off'?addFingering(curXML,fm):curXML;
     x=x.replace(/\s(default-y|relative-y)="[^"]*"/g,''); // OMR positions can push dynamics far from the staff: let the renderer place them
     await osmd.load(x); try{ osmd.zoom=innerWidth<=500?0.55:innerWidth<=800?0.75:1; const E=osmd.EngravingRules; const nar=innerWidth<=700; E.PageLeftMargin=nar?1:3; E.PageRightMargin=nar?1:3; E.PageTopMargin=nar?1:4; E.PageBottomMargin=2; E.FingeringPosition=0; E.FingeringPositionFromXML=true; E.FingeringInsideStafflines=false; E.FingeringFontSize=1.05; osmd.EngravingRules.BetweenStaffLinesDistance=Math.max(osmd.EngravingRules.BetweenStaffLinesDistance,0);}catch(e){} osmd.render(); markAcc(); pageMarks(); osmd.cursor.reset(); osmd.cursor.show(); }
   catch(err){ document.getElementById('score').textContent='Kunne ikke vise noderne (afspilning virker stadig).'; } }
@@ -934,7 +936,7 @@ function scaleXml(keyName,type,range){
   return '<?xml version="1.0" encoding="UTF-8"?><score-partwise version="4.0"><work><work-title>Grebstabel – '+title+'</work-title></work><identification><creator type="composer">Trompet i B♭ – skrevne toner</creator></identification><part-list><score-part id="P1"><part-name>Trompet</part-name></score-part></part-list><part id="P1">'+xml+'</part></score-partwise>'; }
 let grbPrev=null; // the song that was open before the fingering chart
 async function grbReturn(){ if(grbPrev===null) return; const id=grbPrev; grbPrev=null; $('grbBack').hidden=true; await refreshLib(id||undefined); await openSong(id); if(id) $('song').value=id; }
-$('btnGrb').onclick=()=>{ $('grb').hidden=!$('grb').hidden; if($('grb').hidden) grbReturn(); };
+$('btnGrb').onclick=()=>{ clearBarBoxes(); $('grb').hidden=!$('grb').hidden; if($('grb').hidden) grbReturn(); };
 $('grbBack').onclick=()=>{ $('grb').hidden=true; grbReturn(); };
 $('grbType').onchange=()=>{ $('grbKey').disabled=$('grbType').value==='chr'; };
 $('grbGo').onclick=async()=>{ if(grbPrev===null) grbPrev=curId||curDemo||''; $('grbBack').hidden=false; curId=null; if($('fing').value==='off') $('fing').value='num';
