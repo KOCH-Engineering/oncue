@@ -89,7 +89,10 @@ Et fælles lager på serveren med noder sorteret efter instrument og stemme (f.e
 
 Lageret ligger i volumen `oncue-data` og overlever opdateringer. Noder er ophavsretligt beskyttede – læg kun stemmer i lageret, som orkestret har rettighederne til, og del kun orkesterkoden med orkestrets medlemmer.
 
-### Dele en sang (admin)
+### Dele et link til en takt
+Tryk **🔗 Del**. Modtageren lander i sangen ved den takt, du står ved (eller har klikket på), med dit tempo og evt. loop – men med sit eget instrument og sin egen stemme. Send linket med **📋 Kopiér**, **✉️ E-mail**, **💬 SMS** eller **📤 Del…** (mobil). Vælg om modtageren er i jeres orkester (sange fra lageret: permanent link, kræver orkesterkoden) eller i et andet orkester (link med en midlertidig kode i 7 dage, uden orkesterkode). Er modtageren ny i OnCue, guider appen til en gratis profil. En admin kan også lægge sangen direkte i en brugers profil.
+
+## Dele en sang (admin)
 1. Åbn sangen → **ⓘ** → **Del sangen med en anden bruger (admin)**.
 2. Skriv admin-koden, og tryk **Lav delingskode**.
 3. Giv koden (f.eks. `K7Q2MX`) til modtageren.

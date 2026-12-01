@@ -32,6 +32,9 @@ input[type=number]{width:64px}
 #pauses .chip.on{background:#dbe8fb;border-color:var(--acc)}
 #pauses .chip input{display:none}
 [hidden]{display:none!important}
+.modal{position:fixed;inset:0;background:#0006;z-index:60;display:flex;align-items:flex-start;justify-content:center;padding:60px 12px;overflow:auto}
+.mbox{background:#fff;border-radius:14px;padding:14px 18px;max-width:640px;width:100%;box-shadow:0 10px 40px #0005}
+.shbtns button{margin:3px 0}
 #fskip,#fstart{position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:40;font-size:18px;padding:14px 26px;border-radius:30px;border:0;background:var(--acc);color:#fff;box-shadow:0 6px 20px #0004;cursor:pointer;white-space:nowrap}
 #fstart{background:#1e8e3e}
 .barbox{position:absolute;pointer-events:none;border-radius:6px;z-index:5}
@@ -125,6 +128,7 @@ header.folded #settings{display:none}
   <button id="btnProf">👤 Profil</button>
   <button id="btnEdit">✏️ Ret</button>
   <button id="btnInfo">ⓘ</button>
+  <button id="btnLink" title="Del et link til sangen ved en bestemt takt med tempo og loop">🔗 Del</button>
   <input type="file" id="file" multiple accept=".musicxml,.xml,application/vnd.recordare.musicxml+xml" style="display:none">
   <label>Tempo <input type="range" id="tempo" min="50" max="160" value="120"><span id="tv">120</span></label>
   <label>Fra takt <input type="number" id="from" min="1" value="1"></label>
@@ -278,6 +282,24 @@ header.folded #settings{display:none}
 <p id="edHint" class="hint" hidden>✏️ Ret-tilstand: tryk på en takt for at rette pauselængde, taktart, optakt eller slette/indsætte takter. Sammenlign takttallene med kasserne på dit ark.<br><span id="edSus"></span></p>
 <section id="ed" class="panel" hidden><h2 id="edTitle"></h2><div id="edBody"></div><p><button onclick="document.getElementById('ed').hidden=true">Luk</button></p></section>
 <div id="pauses"></div>
+<div id="welcomeNew" class="welcome" hidden style="margin:10px 12px">
+  <b>👋 Velkommen til OnCue!</b> Du har fået <b id="wnSong"></b>. Tryk <b>▶ Spil fra takt</b> nederst for at spille med – OnCue viser noderne, tæller pauserne og spiller din stemme.<br>
+  <b>Opret en gratis profil</b>, så sangen bliver gemt, og du kan bruge OnCue på både telefon, iPad og PC.
+  <p style="margin:8px 0 4px"><button id="wnProf" class="primary">👤 Opret min profil</button> <button id="wnHome">📱 Læg OnCue på hjemmeskærmen</button> <button id="wnClose">Ikke nu</button></p>
+  <p id="wnHomeTxt" class="small" hidden><b>iPhone/iPad (Safari):</b> Del (firkant med pil) → Føj til hjemmeskærm → Tilføj.<br><b>Android (Chrome):</b> menuen ⋮ → Føj til startskærm / Installer app.<br><b>PC (Chrome/Edge):</b> ikonet i adresselinjen → Installer.</p>
+  <p class="small">Du skal bruge orkestrets kode for at oprette en profil – spørg den, der sendte dig linket.</p>
+</div>
+<div id="shareDlg" class="modal" hidden><div class="mbox">
+  <div class="pickhd"><b>🔗 Del</b> <span id="shTitle" class="small"></span><span style="flex:1"></span><button id="shClose">Luk</button></div>
+  <p class="small">Modtageren lander i sangen ved takt <b id="shBar"></b> med tempo <b id="shTempo"></b><span id="shLoop"></span> – med sit eget instrument og sin egen stemme.</p>
+  <p><label><input type="radio" name="shWho" value="ork" checked> I vores orkester <span class="small" id="shOrkTxt">(permanent link – kræver orkesterkoden)</span></label><br>
+     <label><input type="radio" name="shWho" value="ext"> I et andet orkester / uden orkesterkode <span class="small">(virker i 7 dage)</span></label></p>
+  <p id="shCopy" class="small" hidden>⚠️ Del kun noder uden for orkestret, hvis I har lov til det.</p>
+  <p><input id="shUrl" readonly style="width:100%;box-sizing:border-box;font-size:14px"></p>
+  <p class="shbtns"><button id="shCp" class="primary">📋 Kopiér link</button> <button id="shMail">✉️ E-mail</button> <button id="shSms">💬 SMS</button> <button id="shNative" hidden>📤 Del…</button> <span id="shSt" class="small"></span></p>
+  <div id="shAdm" hidden><p class="small" style="margin:10px 0 4px">Admin: læg sangen direkte i en brugers profil</p>
+    <select id="shUser"></select> <button id="shSend">Send til brugeren</button></div>
+</div></div>
 <div id="score">Indlæser noder…</div>
 <button id="fstart" class="fbtn" hidden></button>
 <button id="fskip" class="fbtn" hidden>⏭︎ Spring pause <small id="fskipT"></small></button>
@@ -762,6 +784,7 @@ function sndOf(s){ return {'Fløjte':'fl','Piccolofløjte':'fl','Obo':'cl','Klar
 function trOf(s){ const t=INSTR.find(x=>x[0]===instrOf(s||{})); return t?t[1]:-2; }
 function hasValves(){ let n='Trompet'; try{ const s=LIB.find(x=>x.id===curId); if(s) n=instrOf(s); }catch(e){} return ['Trompet','Kornet','Flygelhorn','Andet'].includes(n); }
 async function openSong(id){
+  curDemo=id&&id.startsWith('demo:')?id:''; 
   if(id&&id.startsWith('demo:')){ curId=null; try{ const r=await fetch('demos/'+id.slice(5)+'.musicxml'); if(!r.ok) throw 0; await loadSong(await r.text()); }catch(e){ await loadSong(DEMO); } $('tr').value=-2; $('snd').value=mySnd(null); return; }
   const s=LIB.find(x=>x.id===id); if(!s){ curId=null; await loadSong(DEMO); $('tr').value=-2; $('snd').value=mySnd(null); return; }
   curId=id; await loadSong(s.xml); applySettings(s);
@@ -1220,6 +1243,56 @@ $('shareMake').onclick=async()=>{ const s=LIB.find(x=>x.id===curId); if(!s) retu
       body:JSON.stringify({title:s.title,instr:instrOf(s),voice:voiceOf(s),part:s.part,xml:s.xml,settings:s.settings||{}})});
     const j=await r.json(); if(!r.ok) throw new Error(j.detail||r.statusText); st.textContent='Delingskode: '+j.code; }
   catch(e){ st.textContent='⚠️ '+e.message; } };
+// ---- share a link: song + bar + tempo (+ 'til takt' and loop); the receiver lands on that bar with those settings
+let curDemo='';
+let shCtx=null;
+async function shareUrl(){ const c=shCtx, ext=document.querySelector('input[name=shWho]:checked').value==='ext';
+  let ref;
+  if(!c.cur) ref=c.demo||'demo';
+  else if(c.cur.lib&&!ext) ref='lib:'+c.cur.lib;
+  else { if(!c.share){ const hdr={'Content-Type':'application/json'}; if(UC.get()) hdr['X-User-Code']=UC.get(); const ad=($('admCode').value||$('libAdmin').value||'').trim(); if(ad) hdr['X-Admin-Code']=ad;
+      if(!hdr['X-User-Code']&&!ad) throw new Error('Opret dig under 👤 Profil for at kunne dele dine egne sange');
+      const cur=c.cur, r=await fetch('api/share',{method:'POST',headers:hdr,body:JSON.stringify({title:cur.title,instr:instrOf(cur),voice:voiceOf(cur),part:cur.part,xml:cur.xml,settings:cur.settings||{}})});
+      const j=await r.json(); if(!r.ok) throw new Error(j.detail||r.statusText); c.share=j.code; }
+    ref='share:'+c.share; }
+  const q=new URLSearchParams({open:ref,bar:c.bar,tempo:c.tempo}); if(c.to) q.set('to',c.to); if(c.loop) q.set('loop','1');
+  return location.origin+location.pathname+'#'+q.toString(); }
+async function shareRefresh(){ const st=$('shSt'); st.textContent=''; $('shCopy').hidden=document.querySelector('input[name=shWho]:checked').value!=='ext';
+  try{ $('shUrl').value=await shareUrl(); }catch(e){ $('shUrl').value=''; st.textContent='⚠️ '+e.message; } }
+$('btnLink').onclick=async()=>{ const cur=LIB.find(x=>x.id===curId), bar=pickNum||(playing?curM:0)||+from.value||S.first;
+  shCtx={cur,demo:curDemo,bar,tempo:tempo.value,to:+to.value<S.last?to.value:'',loop:loop.checked,share:null,title:(cur?songLabel(cur):(S.title||'OnCue demo'))};
+  $('shTitle').textContent=shCtx.title; $('shBar').textContent=bar; $('shTempo').textContent=shCtx.tempo; $('shLoop').textContent=shCtx.loop?(' og loop'+(shCtx.to?' til takt '+shCtx.to:'')):'';
+  $('shOrkTxt').textContent=(cur&&!cur.lib)?'(din egen sang: linket virker i 7 dage)':'(permanent link – kræver orkesterkoden)';
+  $('shNative').hidden=!navigator.share; $('shAdm').hidden=!(ADM.get()&&cur);
+  if(!$('shAdm').hidden){ try{ const us=await admApi('admin/users'); $('shUser').innerHTML=us.map(u=>'<option value="'+u.code+'"></option>').join(''); [...$('shUser').options].forEach((o,i)=>o.textContent=(us[i].name||'?')+' – '+(us[i].voice?us[i].voice+' ':'')+(us[i].instr||'').toLowerCase()); }catch(e){ $('shAdm').hidden=true; } }
+  $('shareDlg').hidden=false; dlog('del-dialog takt '+bar); shareRefresh(); };
+for(const r of document.querySelectorAll('input[name=shWho]')) r.onchange=shareRefresh;
+$('wnClose').onclick=()=>{ $('welcomeNew').hidden=true; }; $('wnHome').onclick=()=>{ $('wnHomeTxt').hidden=!$('wnHomeTxt').hidden; };
+$('shClose').onclick=()=>{ $('shareDlg').hidden=true; }; $('shareDlg').onclick=e=>{ if(e.target.id==='shareDlg') $('shareDlg').hidden=true; };
+const shText=()=>'Øv med i OnCue: '+shCtx.title+' – fra takt '+shCtx.bar;
+$('shCp').onclick=async()=>{ if(!$('shUrl').value) return; try{ await navigator.clipboard.writeText($('shUrl').value); $('shSt').textContent='✅ Kopieret'; }catch(e){ $('shUrl').select(); $('shSt').textContent='Markeret – tryk Ctrl+C'; } };
+$('shMail').onclick=()=>{ if(!$('shUrl').value) return; location.href='mailto:?subject='+encodeURIComponent('OnCue: '+shCtx.title)+'&body='+encodeURIComponent(shText()+'\n\n'+$('shUrl').value+'\n\nÅbn linket på din telefon, iPad eller PC. Er du ny i OnCue, så guider appen dig til at oprette en gratis profil.'); };
+$('shSms').onclick=()=>{ if(!$('shUrl').value) return; location.href='sms:?&body='+encodeURIComponent(shText()+' '+$('shUrl').value); };
+$('shNative').onclick=async()=>{ if(!$('shUrl').value) return; try{ await navigator.share({title:'OnCue: '+shCtx.title,text:shText(),url:$('shUrl').value}); }catch(e){} };
+$('shSend').onclick=async()=>{ const c=shCtx.cur; try{ await admApi('admin/users/'+$('shUser').value+'/songs',{method:'POST',body:JSON.stringify({xml:c.xml,title:c.title,instr:instrOf(c),voice:voiceOf(c)})});
+  $('shSt').textContent='✅ Sendt – brugeren får sangen, næste gang OnCue åbnes'; }catch(e){ $('shSt').textContent='⚠️ '+e.message; } };
+async function openLink(q){ try{ const ref=q.get('open'); let c=code(); dlog('åbn delt link '+ref);
+    const need=async()=>{ if(!c){ c=(prompt('Skriv orkesterkoden for at åbne sangen:')||'').trim(); try{ localStorage.setItem('na_code',c); }catch(e){} } };
+    if(ref.startsWith('lib:')){ await need(); const id=ref.slice(4); const old=LIB.find(x=>x.lib===id);
+      const s=old||await libDownload({id}); await refreshLib(s.id); await openSong(s.id); }
+    else if(ref.startsWith('share:')){ const r=await fetch('api/share/'+encodeURIComponent(ref.slice(6)),{headers:{'X-Access-Code':c}}); const j=await r.json(); if(!r.ok) throw new Error(j.detail||r.statusText);
+      const s={id:'s'+Date.now(),title:j.title,instr:j.instr,voice:j.voice,part:j.part,xml:j.xml,settings:j.settings||{},created:Date.now()}; await DB.put(s); await refreshLib(s.id); await openSong(s.id); }
+    else await openSong(ref==='demo'?'':ref);
+    const bar=Math.min(Math.max(S.first,+q.get('bar')||S.first),S.last);
+    if(q.get('tempo')){ tempo.value=q.get('tempo'); tempo.oninput(); }
+    if(q.get('to')) to.value=q.get('to'); loop.checked=q.get('loop')==='1';
+    from.value=bar; cursorTo(M(bar).start); pickNum=bar; showStartBtn(bar); pos.textContent='Delt link: takt '+bar;
+    // a first-time visitor: welcome and guide them to a profile
+    if(!UC.get()){ const cur=LIB.find(x=>x.id===curId); $('wnSong').textContent='"'+(cur?songLabel(cur):(S.title||'en sang'))+'" fra takt '+bar; $('welcomeNew').hidden=false;
+      $('wnProf').onclick=()=>{ $('welcomeNew').hidden=true; $('prof').hidden=false; drawMe(null); $('pnCode').value=code();
+        if(cur){ $('pnInstr').value=instrOf(cur); $('pnVoice').value=voiceOf(cur)||'—'; } $('prof').scrollIntoView({behavior:'smooth'}); $('pnFirst').focus(); }; }
+    setTimeout(()=>{ const r=barRect(bar); if(r) boxAt('barPick',{left:r.left+scrollX,top:r.top+scrollY,width:r.width,height:r.height},'barbox pick'); },900); }
+  catch(e){ alert('Kunne ikke åbne det delte link: '+e.message); } }
 $('shareGetGo').onclick=async()=>{ const c=$('shareGet').value.trim().toUpperCase(), st=$('shareGetSt'); if(!c) return; st.textContent='…';
   try{ try{ localStorage.setItem('na_code',$('code').value.trim()); }catch(e){}
     const r=await fetch('api/share/'+encodeURIComponent(c),{headers:{'X-Access-Code':$('code').value.trim()}});
@@ -1235,7 +1308,9 @@ $('file').onchange=async e=>{ for(const f of e.target.files){ const x=await f.te
   await refreshLib(curId); await openSong(curId); };
 
 (async()=>{ await DB.open(); let last=''; try{ last=localStorage.getItem('na_last')||''; }catch(e){}
-  await refreshLib(last); await new Promise(r=>setTimeout(r,300)); if(last&&LIB.find(s=>s.id===last)) openSong(last); else $('snd').value=mySnd(null); })();
+  await refreshLib(last); await new Promise(r=>setTimeout(r,300));
+  { const q=new URLSearchParams(location.hash.slice(1)); if(q.get('open')){ history.replaceState(null,'',location.pathname); await openLink(q); return; } }
+  if(last&&LIB.find(s=>s.id===last)) openSong(last); else $('snd').value=mySnd(null); })();
 if('serviceWorker' in navigator && location.protocol==='https:') navigator.serviceWorker.register('sw.js').catch(()=>{});
 
 

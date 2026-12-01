@@ -603,8 +603,9 @@ def _share_path(code: str) -> str:
 
 
 @app.post("/api/share")
-def share_create(song: dict = Body(...), x_admin_code: str | None = Header(None)):
-    _check_admin_share(x_admin_code)
+def share_create(song: dict = Body(...), x_admin_code: str | None = Header(None), x_user_code: str | None = Header(None)):
+    if not (x_user_code and os.path.exists(os.path.join(_udir(x_user_code), "user.json"))):  # members with a profile may share too
+        _check_admin_share(x_admin_code)
     if not isinstance(song.get("xml"), str) or len(song["xml"]) > 5_000_000:
         raise HTTPException(400, "Ingen eller for stor sang")
     keep = {k: song.get(k) for k in ("title", "instr", "voice", "part", "xml", "settings")}
@@ -616,7 +617,8 @@ def share_create(song: dict = Body(...), x_admin_code: str | None = Header(None)
 
 @app.get("/api/share/{code}")
 def share_get(code: str, x_access_code: str | None = Header(None)):
-    check_code(x_access_code)
+    # no orchestra code needed: the random share code is the key (and expires after SHARE_TTL),
+    # so a link can be sent to someone in another orchestra
     p = _share_path(code)
     try:
         with open(p, encoding="utf-8") as f:
