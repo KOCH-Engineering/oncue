@@ -1,8 +1,9 @@
 # Helpers for writing OnCue demo arrangements as MusicXML
 import xml.etree.ElementTree as ET
-DIV=12
-DUR={'w':48,'h.':36,'h':24,'q.':18,'q':12,'8.':9,'8':6,'16':3}
-TYPE={'w':'whole','h.':'half','h':'half','q.':'quarter','q':'quarter','8.':'eighth','8':'eighth','16':'16th'}
+DIV=24
+DUR={'w':96,'h.':72,'h':48,'q.':36,'q':24,'8.':18,'8':12,'16.':9,'16':6,'32':3}
+TYPE={'w':'whole','h.':'half','h':'half','q.':'quarter','q':'quarter','8.':'eighth','8':'eighth','16.':'16th','16':'16th','32':'32nd'}
+TUP={'t':(8,'eighth'),'t4':(16,'quarter'),'t16':(4,'16th')}  # triplets: eighth, quarter, 16th
 STEPS={'C':0,'D':2,'E':4,'F':5,'G':7,'A':9,'B':11}
 score=part=None; mnum=[0]
 def new(title,composer,partname,arranger='OnCue demo-arrangement · KOCH Engineering'):
@@ -18,7 +19,7 @@ def save(path):
         if m.find('direction/direction-type/rehearsal') is None: continue
         for d in [d for d in m.findall('direction') if d.find('direction-type/words') is not None]:
             notes=m.findall('note')
-            if len(notes)>1: m.remove(d); m.insert(list(m).index(notes[1]),d)
+            if len(notes)>1: m.remove(d); m.insert(list(m).index(notes[max(1,len(notes)//2)]),d)  # mid-bar, clear of the box
     last=part.findall('measure')[-1]; bl=ET.SubElement(last,'barline',location='right'); ET.SubElement(bl,'bar-style').text='light-heavy'
     ET.ElementTree(score).write(path,encoding='UTF-8',xml_declaration=True)
     return len(part.findall('measure'))
@@ -29,7 +30,10 @@ def pitch(n,p):
     pe=ET.SubElement(n,'pitch'); ET.SubElement(pe,'step').text=step
     if acc: ET.SubElement(pe,'alter').text=str(acc)
     ET.SubElement(pe,'octave').text=rest
-def direction(m,words=None,dyn=None,tempo=None,reh=None,place='above'):
+def direction(m,words=None,dyn=None,tempo=None,reh=None,place='above',wedge=None):
+    if wedge:
+        d=ET.SubElement(m,'direction',placement='below'); ET.SubElement(ET.SubElement(d,'direction-type'),'wedge',type=wedge)
+        if not (words or dyn or tempo or reh): return
     if reh:  # rehearsal mark in its own direction, so the renderer shows it next to any words
         dr=ET.SubElement(m,'direction',placement='above'); ET.SubElement(ET.SubElement(dr,'direction-type'),'rehearsal').text=reh
         if not (words or dyn or tempo): return
@@ -54,17 +58,20 @@ def measure(tokens,attrs=None,implicit=False,mr=None,dirs=()):
     for tok in tokens:
         if tok.startswith('R:'):  # whole-bar rest of given length in quarters
             n=ET.SubElement(m,'note'); r=ET.SubElement(n,'rest',measure='yes'); ET.SubElement(n,'duration').text=str(int(float(tok[2:])*DIV)); continue
-        if tok.startswith('t:'):  # eighth-note triplet
-            ps=tok[2:].split(',')
+        if tok.split(':')[0] in TUP and ',' in tok:  # triplet group, e.g. t:C5,D5,E5  t4:...  t16:...
+            kind,ps=tok.split(':',1); du,ty=TUP[kind]; ps=ps.split(',')
             for i,p in enumerate(ps):
-                n=ET.SubElement(m,'note'); pitch(n,p); ET.SubElement(n,'duration').text='4'; ET.SubElement(n,'voice').text='1'; ET.SubElement(n,'type').text='eighth'
+                n=ET.SubElement(m,'note')
+                if p=='r': ET.SubElement(n,'rest')
+                else: pitch(n,p)
+                ET.SubElement(n,'duration').text=str(du); ET.SubElement(n,'voice').text='1'; ET.SubElement(n,'type').text=ty
                 tm=ET.SubElement(n,'time-modification'); ET.SubElement(tm,'actual-notes').text='3'; ET.SubElement(tm,'normal-notes').text='2'
-                if i in (0,2): no=ET.SubElement(n,'notations'); ET.SubElement(no,'tuplet',type='start' if i==0 else 'stop',bracket='yes')
+                if i in (0,len(ps)-1): no=ET.SubElement(n,'notations'); ET.SubElement(no,'tuplet',type='start' if i==0 else 'stop',bracket='yes')
             continue
         grace=tok.startswith('g:'); cue=tok.startswith('c:')
         if grace or cue: tok=tok[2:]
         flags=''
-        while tok[-1] in '~!>.' and not tok.endswith('q.') and not tok.endswith('h.') and not tok.endswith('8.'):
+        while tok[-1] in '~!>^':
             flags+=tok[-1]; tok=tok[:-1]
         p,d=tok.split(':')
         n=ET.SubElement(m,'note')
@@ -78,13 +85,16 @@ def measure(tokens,attrs=None,implicit=False,mr=None,dirs=()):
         ET.SubElement(n,'voice').text='1'
         ty=ET.SubElement(n,'type'); ty.text='16th' if grace else TYPE[d]
         if cue: ty.set('size','cue')
-        if d in ('h.','q.','8.'): ET.SubElement(n,'dot')
+        if d.endswith('.'): ET.SubElement(n,'dot')
         nots=[]
-        if p!='r' and any(f in flags for f in '~!>'):
+        if p!='r' and any(f in flags for f in '~!>^'):
             no=ET.SubElement(n,'notations')
             if '~' in flags: ET.SubElement(no,'tied',type='start')
             if '!' in flags: ET.SubElement(no,'fermata',type='upright')
-            if '>' in flags: ar=ET.SubElement(no,'articulations'); ET.SubElement(ar,'accent')
+            if '>' in flags or '^' in flags:
+                ar=ET.SubElement(no,'articulations')
+                if '>' in flags: ET.SubElement(ar,'accent')
+                if '^' in flags: ET.SubElement(ar,'staccato')
     return m
 # carry ties across bars
 _prev_tied=set()
