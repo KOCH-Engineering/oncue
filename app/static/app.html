@@ -536,7 +536,7 @@ function applySettings(s){ const st=(s&&s.settings)||{};
   $('tr').value=st.tr!=null?st.tr:trOf(s); }
 function trOf(s){ const t=INSTR.find(x=>x[0]===instrOf(s||{})); return t?t[1]:-2; }
 const VALVED=['Trompet','Kornet','Flygelhorn'];
-function hasValves(){ const s=LIB.find(x=>x.id===curId); return !s||VALVED.includes(instrOf(s))||instrOf(s)==='Andet'; }
+function hasValves(){ let s=null; try{ s=LIB.find(x=>x.id===curId); }catch(e){} return !s||VALVED.includes(instrOf(s))||instrOf(s)==='Andet'; }
 async function openSong(id){
   const s=LIB.find(x=>x.id===id); if(!s){ curId=null; await loadSong(DEMO); return; }
   curId=id; await loadSong(s.xml); applySettings(s);
