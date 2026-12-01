@@ -149,7 +149,7 @@ if(v.url){a.href=v.url;a.target='_blank';}e.appendChild(a);
 if(v.update){const d=document.createElement('a');d.href='https://github.com/KOCH-Engineering/oncue/commit/'+v.latest;d.target='_blank';
 d.title='GitHub har bygget en nyere version ('+v.latest+'), som serveren ikke har hentet endnu. Portainer → Stacks → oncue → Pull and redeploy';
 d.style.cssText='display:inline-flex;align-items:center;gap:4px;margin-left:8px;color:#d93025;text-decoration:none;font-weight:600';
-d.innerHTML='<span style="width:9px;height:9px;border-radius:50%;background:#d93025;display:inline-block"></span>ny version '+v.latest;e.appendChild(d);} }).catch(()=>{}); }
+d.innerHTML='<span style="width:9px;height:9px;border-radius:50%;background:#d93025;display:inline-block"></span>ny version '+v.latest;e.appendChild(d);} else if(v.checked){const k=document.createElement('span');k.textContent=' ✓ nyeste';k.title='Serveren kører den seneste version fra GitHub';k.style.color='#1e8e3e';e.appendChild(k);} }).catch(()=>{}); }
 showVer(); setInterval(showVer,5*60*1000);
 </script>
 </body>

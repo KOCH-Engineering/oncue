@@ -214,7 +214,7 @@ def version():
     return {"build": os.environ.get("ONCUE_BUILD", "0"), "sha": sha, "short": sha[:7],
             "date": os.environ.get("ONCUE_BUILD_DATE", ""),
             "url": f"https://github.com/KOCH-Engineering/oncue/commit/{sha}" if sha != "dev" else "",
-            "update": upd, "latest": new[:7] if upd else ""}
+            "update": upd, "latest": new[:7] if upd else "", "checked": bool(new)}
 
 
 @app.get("/api/ping")
