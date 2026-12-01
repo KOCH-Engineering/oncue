@@ -98,6 +98,9 @@ header.folded #settings{display:none}
 #gear[aria-expanded=true]{background:#dbe8fb;border-color:var(--acc)}
 @media(max-width:700px){ header .lbl{display:none} #pos{min-width:0;font-size:14px;width:5.6em} #play{width:46px;text-align:center} header .bar button{padding:8px 10px} #ttlrow h1{font-size:13px;padding-top:4px} #songQuick{font-size:13px} }
 #pauses.folded{display:none}
+#pauses.shut .chip,#pauses.shut>button:not(.foldbtn){display:none}
+.foldbtn{border:0;background:none;font-size:14px;color:var(--fg,#222);padding:4px 2px;cursor:pointer;font-weight:600}
+#edSus.shut button:not(.foldbtn){display:none}
 </style></head><body>
 <header>
   <div class="bar">
@@ -336,13 +339,18 @@ function buildRuns(){ const has=S.busy; runs=[];
     if(last&&last.g===m.g&&last.b===m.num-1) last.b=m.num; else runs.push({a:m.num,b:m.num,g:m.g,skip:false}); }
   const box=document.getElementById('pauses'); box.innerHTML='';
   if(!runs.length) return;
-  const lab=document.createElement('span'); lab.textContent='Spring pauser over:'; box.appendChild(lab);
+  // foldable: a long list of rests would push the music down
+  const lab=document.createElement('button'); lab.className='foldbtn';
+  const setLab=()=>{ const n=runs.filter(r=>r.skip).length; lab.textContent=(box.classList.contains('shut')?'▸ ':'▾ ')+'Spring pauser over ('+runs.length+')'+(n?' · '+n+' valgt':''); };
+  let shut=runs.length>12; try{ const v=localStorage.getItem('na_pfold'); if(v!=null) shut=v==='1'; }catch(e){}
+  box.classList.toggle('shut',shut); lab.onclick=()=>{ const f=!box.classList.contains('shut'); box.classList.toggle('shut',f); try{ localStorage.setItem('na_pfold',f?'1':'0'); }catch(e){} setLab(); };
+  box.appendChild(lab); box._setLab=setLab; setLab();
   const all=document.createElement('button'); all.textContent='Alle'; all.onclick=()=>{ const v=!runs.every(r=>r.skip); runs.forEach(r=>r.skip=v); paint(); }; box.appendChild(all);
   runs.forEach((r,i)=>{ const c=document.createElement('label'); c.className='chip';
     c.innerHTML='<input type="checkbox"> '+(r.a===r.b?'T. '+r.a:'T. '+r.a+'–'+r.b+' ('+(r.b-r.a+1)+')');
     c.querySelector('input').onchange=e=>{ r.skip=e.target.checked; paint(); }; r.el=c; box.appendChild(c); });
   paint(); }
-function paint(){ runs.forEach(r=>{ r.el.classList.toggle('on',r.skip); r.el.querySelector('input').checked=r.skip; }); }
+function paint(){ runs.forEach(r=>{ r.el.classList.toggle('on',r.skip); r.el.querySelector('input').checked=r.skip; }); const b=document.getElementById('pauses'); if(b._setLab) b._setLab(); }
 function sel(k){ return runs.some(r=>r.skip&&k>=r.a&&k<=r.b); }
 function skipped(k){ if(!sel(k)) return false; if(sel(k+1)) return true;
   const has=S.busy.has(k+1); return !has; } // keep last bar before an entry as lead-in
@@ -955,7 +963,11 @@ let editMode=false;
 function setEdit(on){ editMode=on; $('btnEdit').classList.toggle('primary',on); $('edHint').hidden=!on; if(!on) $('ed').hidden=true; showSuspects(); }
 function showSuspects(){ const box=$('edSus'); if(!box) return; box.innerHTML=''; const bad=S.measures.filter(m=>m.bad);
   if(!bad.length){ box.textContent='Ingen takter med forkert længde fundet.'; return; }
-  box.append('Tjek disse takter (længden passer ikke med taktarten): ');
+  const lab=document.createElement('button'); lab.className='foldbtn';
+  let shut=false; try{ shut=localStorage.getItem('na_sfold')==='1'; }catch(e){}
+  const setLab=()=>{ lab.textContent=(box.classList.contains('shut')?'▸ ':'▾ ')+'⚠️ Tjek '+bad.length+' takt'+(bad.length>1?'er':'')+' – længden passer ikke med taktarten'; };
+  box.classList.toggle('shut',shut); lab.onclick=()=>{ const f=!box.classList.contains('shut'); box.classList.toggle('shut',f); try{ localStorage.setItem('na_sfold',f?'1':'0'); }catch(e){} setLab(); };
+  setLab(); box.appendChild(lab); box.append(' ');
   for(const m of bad){ const b=document.createElement('button'); b.textContent='T. '+m.num; b.style.margin='2px'; b.onclick=()=>{ cursorTo(m.start); openEditor(m.num); }; box.appendChild(b); } }
 // shared parts (from the orchestra library or given by the admin) can only be changed by the admin;
 // a member can make their own copy and edit that – the original is never touched
