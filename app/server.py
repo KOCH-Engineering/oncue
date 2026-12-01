@@ -720,7 +720,17 @@ _UC = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"   # no 0/O, 1/I – easy to read aloud
 
 
 def _ucode(c: str | None) -> str:
-    return re.sub(r"[^A-Z0-9]", "", (c or "").upper())[:8]
+    return re.sub(r"[^A-Z0-9ÆØÅ-]", "", (c or "").strip().upper())[:24]
+
+
+def _valid_own_code(c: str) -> str:
+    """A code the member chose: 6-24 letters/digits/dash, not only letters of a short name, not taken."""
+    k = _ucode(c)
+    if len(k) < 6 or k != (c or "").strip().upper():
+        raise HTTPException(400, "Koden skal være 6–24 tegn: bogstaver, tal eller bindestreg (f.eks. KOCH-TROMPET3)")
+    if os.path.exists(_udir(k)):
+        raise HTTPException(409, "Den kode er allerede taget – vælg en anden")
+    return k
 
 
 def _udir(code: str) -> str:
@@ -790,10 +800,13 @@ def user_create(body: dict = Body(...), x_access_code: str | None = Header(None)
     p = _uprofile(body)
     if not p.get("name"):
         raise HTTPException(400, "Skriv dit fornavn")
-    for _ in range(50):
-        code = "".join(secrets.choice(_UC) for _ in range(6))
-        if not os.path.exists(_udir(code)):
-            break
+    if str(body.get("code") or "").strip():
+        code = _valid_own_code(str(body["code"]))
+    else:
+        for _ in range(50):
+            code = "".join(secrets.choice(_UC) for _ in range(6))
+            if not os.path.exists(_udir(code)):
+                break
     u = dict(p, code=code, created=time.time()); _usave(u)
     return u
 
@@ -807,6 +820,16 @@ def me_get(x_user_code: str | None = Header(None)):
 @app.put("/api/me")
 def me_put(body: dict = Body(...), x_user_code: str | None = Header(None)):
     u = _uload(x_user_code or ""); u.update(_uprofile(body)); _usave(u)
+    return u
+
+
+@app.post("/api/me/code")
+def me_code(body: dict = Body(...), x_user_code: str | None = Header(None)):
+    """The member changes their personal code to one they can remember."""
+    u = _uload(x_user_code or ""); new = _valid_own_code(str(body.get("code") or ""))
+    with users_lock:
+        os.rename(_udir(u["code"]), _udir(new))
+    u["code"] = new; _usave(u)
     return u
 
 

@@ -191,7 +191,9 @@ header.folded #settings{display:none}
     <label class="blk wide">E-mail (valgfri) <input id="pnEmail" type="email" autocomplete="email"></label>
     <label class="blk">Instrument <select id="pnInstr"></select></label><label class="blk">Stemme <select id="pnVoice"></select></label>
     <label class="blk">Telefon (valgfri) <input id="pnPhone" inputmode="tel" autocomplete="tel"></label>
-    <label class="blk">Orkesterkode <input id="pnCode" autocomplete="off"></label></div>
+    <label class="blk">Orkesterkode <input id="pnCode" autocomplete="off"></label>
+    <label class="blk wide">Din egen kode (valgfri) <input id="pnOwn" autocapitalize="characters" autocomplete="off" placeholder="f.eks. KOCH-TROMPET3 – tomt = vi laver en"></label></div>
+    <p class="small">Koden er din nøgle til profilen på andre enheder. Vælg noget, du kan huske, men som andre ikke gætter – mindst 6 tegn, ikke kun dit fornavn.</p>
     <p><button id="pnGo" class="primary">Opret min profil</button> <span id="pnSt" class="small"></span></p>
     <h2 style="margin-top:14px">Har du allerede en kode?</h2>
     <div class="grid"><label class="blk">Din personlige kode <input id="pnHave" autocapitalize="characters" autocomplete="off" placeholder="f.eks. K7Q2MX"></label></div>
@@ -210,6 +212,10 @@ header.folded #settings{display:none}
     <label class="blk">Instrument <select id="pmInstr"></select></label><label class="blk">Stemme <select id="pmVoice"></select></label>
     <label class="blk">Telefon (valgfri) <input id="pmPhone" inputmode="tel"></label></div>
     <p><button id="pmSave" class="primary">Gem</button> <button id="pmSync">🔄 Hent mine sange</button> <button id="pmUp">⬆️ Gem denne enheds sange i profilen</button> <span id="pmSt" class="small"></span></p>
+    <details style="margin:4px 0 10px"><summary class="small">Skift til en kode, du kan huske</summary>
+      <div class="grid"><label class="blk wide">Ny kode <input id="pmNewCode" autocapitalize="characters" autocomplete="off" placeholder="f.eks. KOCH-TROMPET3"></label></div>
+      <p><button id="pmCodeGo">Skift kode</button> <span id="pmCodeSt" class="small"></span></p>
+      <p class="small">Mindst 6 tegn: bogstaver, tal eller bindestreg. Den gamle kode holder op med at virke – log ind med den nye på dine andre enheder.</p></details>
     <p class="small" style="margin-bottom:4px">Mine sange på serveren:</p><div id="pmSongs" class="small"></div>
     <p><button id="pmOut">Log ud på denne enhed</button></p>
   </div>
@@ -837,7 +843,7 @@ $('btnProf').onclick=async()=>{ $('prof').hidden=!$('prof').hidden; if($('prof')
   if(UC.get()){ try{ drawMe(await meApi('me')); }catch(e){ drawMe(null); } } else drawMe(null); };
 $('pnGo').onclick=async()=>{ const st=$('pnSt'); st.textContent='Opretter…';
   try{ try{ localStorage.setItem('na_code',$('pnCode').value.trim()); }catch(e){}
-    const u=await api('users',{method:'POST',headers:{'X-Access-Code':$('pnCode').value.trim()},body:JSON.stringify({first:$('pnFirst').value,last:$('pnLast').value,email:$('pnEmail').value,instr:$('pnInstr').value,voice:vVal($('pnVoice')),phone:$('pnPhone').value})});
+    const u=await api('users',{method:'POST',headers:{'X-Access-Code':$('pnCode').value.trim()},body:JSON.stringify({code:$('pnOwn').value.trim(),first:$('pnFirst').value,last:$('pnLast').value,email:$('pnEmail').value,instr:$('pnInstr').value,voice:vVal($('pnVoice')),phone:$('pnPhone').value})});
     UC.set(u.code); profileToDevice(u); drawMe(Object.assign(u,{songs:[]})); st.textContent=''; $('pmWelcome').hidden=false; }
   catch(e){ st.textContent='⚠️ '+e.message; } };
 $('pnOpen').onclick=async()=>{ const c=$('pnHave').value.trim().toUpperCase(); UC.set(c);
@@ -845,6 +851,8 @@ $('pnOpen').onclick=async()=>{ const c=$('pnHave').value.trim().toUpperCase(); U
 $('pmSave').onclick=async()=>{ try{ const u=await meApi('me',{method:'PUT',body:JSON.stringify({first:$('pmFirst').value,last:$('pmLast').value,email:$('pmEmail').value,instr:$('pmInstr').value,voice:vVal($('pmVoice')),phone:$('pmPhone').value})});
   profileToDevice(u); $('pmSt').textContent='✅ Gemt'; }catch(e){ $('pmSt').textContent='⚠️ '+e.message; } };
 $('pmSync').onclick=()=>userSync(false);
+$('pmCodeGo').onclick=async()=>{ const st=$('pmCodeSt'); try{ const u=await meApi('me/code',{method:'POST',body:JSON.stringify({code:$('pmNewCode').value.trim()})});
+  UC.set(u.code); $('pmCode').textContent=u.code; $('pmNewCode').value=''; st.textContent='✅ Din kode er nu '+u.code; }catch(e){ st.textContent='⚠️ '+e.message; } };
 $('pmUp').onclick=async()=>{ const own=LIB.filter(s=>!isShared(s)&&!s.usong); const st=$('pmSt');
   if(!own.length){ st.textContent='Alle dine egne sange ligger allerede i profilen.'; return; }
   st.textContent='Gemmer '+own.length+' sang'+(own.length>1?'e':'')+'…'; for(const s of own) await backupToProfile(s);
