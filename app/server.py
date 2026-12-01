@@ -8,7 +8,7 @@ KOCH Engineering, Henrik J. Koch, Denmark
 """
 import os, re, io, json, uuid, time, shutil, threading, queue, subprocess, tempfile
 import xml.etree.ElementTree as ET
-from fastapi import FastAPI, UploadFile, File, Form, Header, HTTPException, Body
+from fastapi import FastAPI, UploadFile, File, Form, Header, HTTPException, Body, Request
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
@@ -908,6 +908,19 @@ def adm_song_del(code: str, sid: str, x_admin_code: str | None = Header(None)):
         os.remove(_usong_path(code, sid))
     except FileNotFoundError:
         raise HTTPException(404, "Sangen findes ikke")
+    return {"ok": True}
+
+
+@app.post("/api/debuglog")
+async def debuglog(request: Request):
+    """A member pressed 'Fejllog': print it to the container log (Portainer) and keep the last 20 in /data/logs."""
+    txt = (await request.body())[:200_000].decode("utf-8", "replace")
+    print("----- OnCue fejllog fra en bruger -----\n" + txt + "\n----- slut -----", flush=True)
+    d = os.path.join(os.environ.get("DATA_DIR", "/data"), "logs"); os.makedirs(d, exist_ok=True)
+    with open(os.path.join(d, time.strftime("%Y%m%d-%H%M%S") + ".txt"), "w", encoding="utf-8") as f:
+        f.write(txt)
+    for old in sorted(os.listdir(d))[:-20]:
+        os.remove(os.path.join(d, old))
     return {"ok": True}
 
 
