@@ -69,6 +69,8 @@ input[type=number]{width:64px}
 .thumb img{max-width:100%;max-height:120px}
 .thumb .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:3px 0}
 .thumb button{padding:2px 7px;font-size:13px;margin:0 1px}
+.grid .wide{grid-column:span 2}@media (max-width:520px){.grid .wide{grid-column:auto}}
+.welcome{background:#e8f5ec;border:1px solid #9fd3b0;border-radius:10px;padding:10px 14px;margin:6px 0 12px}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin:10px 0}
 label.blk{flex-direction:column;align-items:stretch}
 .panel input:not([type=checkbox]),.panel select{font-size:16px;padding:8px;border-radius:8px;border:1px solid #d6cfc4}
@@ -186,7 +188,7 @@ header.folded #settings{display:none}
     <p class="small">Opret din profil, så du kan bruge OnCue på flere enheder og få dine stemmer automatisk. Du får en personlig kode på 6 tegn – skriv den ned.</p>
     <div class="grid"><label class="blk">Fornavn <input id="pnFirst" autocomplete="given-name"></label>
     <label class="blk">Efternavn <input id="pnLast" autocomplete="family-name"></label>
-    <label class="blk">E-mail (valgfri) <input id="pnEmail" type="email" autocomplete="email"></label>
+    <label class="blk wide">E-mail (valgfri) <input id="pnEmail" type="email" autocomplete="email"></label>
     <label class="blk">Instrument <select id="pnInstr"></select></label><label class="blk">Stemme <select id="pnVoice"></select></label>
     <label class="blk">Telefon (valgfri) <input id="pnPhone" inputmode="tel" autocomplete="tel"></label>
     <label class="blk">Orkesterkode <input id="pnCode" autocomplete="off"></label></div>
@@ -196,13 +198,18 @@ header.folded #settings{display:none}
     <p><button id="pnOpen">Åbn min profil</button> <span id="pnOpenSt" class="small"></span></p>
   </div>
   <div id="profMe" hidden>
+    <div id="pmWelcome" class="welcome" hidden><b>✅ Velkommen – din profil er oprettet.</b><br>
+      Din personlige kode er din nøgle i stedet for brugernavn og adgangskode. Skriv den ned eller tag et skærmbillede.<br>
+      • På din telefon/iPad: 👤 Profil → <i>Har du allerede en kode?</i> → skriv koden.<br>
+      • Får du ny telefon eller rydder browseren, får du alt tilbage med koden.<br>
+      • Har du glemt den, kan orkestrets admin finde den for dig.</div>
     <p>Din personlige kode: <b id="pmCode" style="font-size:22px;letter-spacing:3px"></b> <span class="small">– skriv den ned. Brug den til at åbne din profil på en anden telefon eller iPad.</span></p>
     <div class="grid"><label class="blk">Fornavn <input id="pmFirst" autocomplete="given-name"></label>
     <label class="blk">Efternavn <input id="pmLast" autocomplete="family-name"></label>
-    <label class="blk">E-mail (valgfri) <input id="pmEmail" type="email" autocomplete="email"></label>
+    <label class="blk wide">E-mail (valgfri) <input id="pmEmail" type="email" autocomplete="email"></label>
     <label class="blk">Instrument <select id="pmInstr"></select></label><label class="blk">Stemme <select id="pmVoice"></select></label>
     <label class="blk">Telefon (valgfri) <input id="pmPhone" inputmode="tel"></label></div>
-    <p><button id="pmSave" class="primary">Gem</button> <button id="pmSync">🔄 Hent mine sange</button> <span id="pmSt" class="small"></span></p>
+    <p><button id="pmSave" class="primary">Gem</button> <button id="pmSync">🔄 Hent mine sange</button> <button id="pmUp">⬆️ Gem denne enheds sange i profilen</button> <span id="pmSt" class="small"></span></p>
     <p class="small" style="margin-bottom:4px">Mine sange på serveren:</p><div id="pmSongs" class="small"></div>
     <p><button id="pmOut">Log ud på denne enhed</button></p>
   </div>
@@ -215,7 +222,7 @@ header.folded #settings{display:none}
     <div id="admUser" class="pick" hidden>
       <div class="pickhd"><b id="auTitle"></b><span style="flex:1"></span><button id="auClose">Luk</button></div>
       <div class="grid"><label class="blk">Fornavn <input id="auFirst"></label><label class="blk">Efternavn <input id="auLast"></label>
-      <label class="blk">E-mail <input id="auEmail" type="email"></label>
+      <label class="blk wide">E-mail <input id="auEmail" type="email"></label>
       <label class="blk">Instrument <select id="auInstr"></select></label><label class="blk">Stemme <select id="auVoice"></select></label>
       <label class="blk">Telefon <input id="auPhone"></label><label class="blk">Note <input id="auNote"></label></div>
       <p><button id="auSave" class="primary">Gem profil</button> <button id="auDel">Slet bruger</button> <span id="auSt" class="small"></span></p>
@@ -831,13 +838,17 @@ $('btnProf').onclick=async()=>{ $('prof').hidden=!$('prof').hidden; if($('prof')
 $('pnGo').onclick=async()=>{ const st=$('pnSt'); st.textContent='Opretter…';
   try{ try{ localStorage.setItem('na_code',$('pnCode').value.trim()); }catch(e){}
     const u=await api('users',{method:'POST',headers:{'X-Access-Code':$('pnCode').value.trim()},body:JSON.stringify({first:$('pnFirst').value,last:$('pnLast').value,email:$('pnEmail').value,instr:$('pnInstr').value,voice:vVal($('pnVoice')),phone:$('pnPhone').value})});
-    UC.set(u.code); profileToDevice(u); drawMe(Object.assign(u,{songs:[]})); st.textContent=''; $('pmSt').textContent='✅ Profilen er oprettet. Din kode er '+u.code; }
+    UC.set(u.code); profileToDevice(u); drawMe(Object.assign(u,{songs:[]})); st.textContent=''; $('pmWelcome').hidden=false; }
   catch(e){ st.textContent='⚠️ '+e.message; } };
 $('pnOpen').onclick=async()=>{ const c=$('pnHave').value.trim().toUpperCase(); UC.set(c);
   try{ const u=await meApi('me'); profileToDevice(u); drawMe(u); userSync(); }catch(e){ UC.set(''); $('pnOpenSt').textContent='⚠️ '+e.message; } };
 $('pmSave').onclick=async()=>{ try{ const u=await meApi('me',{method:'PUT',body:JSON.stringify({first:$('pmFirst').value,last:$('pmLast').value,email:$('pmEmail').value,instr:$('pmInstr').value,voice:vVal($('pmVoice')),phone:$('pmPhone').value})});
   profileToDevice(u); $('pmSt').textContent='✅ Gemt'; }catch(e){ $('pmSt').textContent='⚠️ '+e.message; } };
 $('pmSync').onclick=()=>userSync(false);
+$('pmUp').onclick=async()=>{ const own=LIB.filter(s=>!isShared(s)&&!s.usong); const st=$('pmSt');
+  if(!own.length){ st.textContent='Alle dine egne sange ligger allerede i profilen.'; return; }
+  st.textContent='Gemmer '+own.length+' sang'+(own.length>1?'e':'')+'…'; for(const s of own) await backupToProfile(s);
+  try{ drawMe(await meApi('me')); }catch(e){} st.textContent='✅ '+own.length+' sang'+(own.length>1?'e':'')+' gemt i din profil'; };
 $('pmOut').onclick=()=>{ UC.set(''); drawMe(null); };
 setTimeout(()=>userSync(true),3000);
 // back up songs made on this device (OMR) to the member's profile
