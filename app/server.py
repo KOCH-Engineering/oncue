@@ -196,11 +196,13 @@ _latest = {"t": 0, "sha": ""}
 def latest_built():
     """Newest image GitHub has built: the sha tag the workflow writes into docker-compose.yml on main (cached 3 min)."""
     import urllib.request
-    if time.time() - _latest["t"] > 180:
+    if time.time() - _latest["t"] > 120:
         _latest["t"] = time.time()
         try:
-            u = os.environ.get("ONCUE_COMPOSE_URL", "https://raw.githubusercontent.com/KOCH-Engineering/oncue/main/docker-compose.yml")
-            txt = urllib.request.urlopen(u, timeout=4).read().decode()
+            # GitHub's API (not raw.githubusercontent.com, whose CDN caches for ~5 min); 60 req/h is plenty with this cache
+            u = os.environ.get("ONCUE_COMPOSE_URL", "https://api.github.com/repos/KOCH-Engineering/oncue/contents/docker-compose.yml?ref=main")
+            req = urllib.request.Request(u, headers={"Accept": "application/vnd.github.raw", "User-Agent": "OnCue"})
+            txt = urllib.request.urlopen(req, timeout=4).read().decode()
             m = re.search(r"image:\s*\S+:sha-([0-9a-f]{7,40})", txt)
             _latest["sha"] = m.group(1) if m else ""
         except Exception:
