@@ -753,13 +753,13 @@ for(const [i,v] of [['pnInstr','pnVoice'],['pmInstr','pmVoice'],['auInstr','auVo
 async function api(path,opt={}){ const r=await fetch('api/'+path,{...opt,headers:{'Content-Type':'application/json',...(opt.headers||{})}});
   const j=await r.json().catch(()=>({})); if(!r.ok) throw new Error(j.detail||r.statusText); return j; }
 const meApi=(path,opt={})=>api(path,{...opt,headers:{...(opt.headers||{}),'X-User-Code':UC.get()}});
-const admApi=(path,opt={})=>api(path,{...opt,headers:{...(opt.headers||{}),'X-Admin-Code':$('admCode').value.trim()}});
+const admApi=async(path,opt={})=>{ const j=await api(path,{...opt,headers:{...(opt.headers||{}),'X-Admin-Code':$('admCode').value.trim()}}); ADM.set(); return j; };
 function profileToDevice(u){ ME.set({instr:u.instr||'',voice:u.voice||'',only:ME.get().only}); applyMe(); }
 async function userSync(silent){ if(!UC.get()) return; const st=$('pmSt');
   try{ const u=await meApi('me'); profileToDevice(u); drawMe(u); let n=0;
     for(const it of u.songs){ const old=LIB.find(s=>s.usong===it.id); if(old&&(old.uUpdated||0)>=it.updated) continue;
       const j=await meApi('me/songs/'+encodeURIComponent(it.id)); const s=old||{id:'s'+Date.now()+Math.random().toString(36).slice(2,5),created:Date.now(),settings:j.settings||{}};
-      Object.assign(s,{title:j.title,instr:j.instr,voice:j.voice||'',part:(j.voice?j.voice+' ':'')+(j.instr||''),xml:j.xml,usong:j.id,uUpdated:j.updated}); await DB.put(s); n++; }
+      Object.assign(s,{title:j.title,instr:j.instr,voice:j.voice||'',part:(j.voice?j.voice+' ':'')+(j.instr||''),xml:j.xml,usong:j.id,uUpdated:j.updated,ushared:!!(j.src&&j.src!=='egen')}); await DB.put(s); n++; }
     if(n){ await refreshLib(curId); pos.textContent=n+' ny'+(n>1?'e':'')+' sang'+(n>1?'e':'')+' fra din profil'; }
     if(!silent) st.textContent=n?'✅ '+n+' ny/opdateret':'✅ Du har alle dine sange'; }
   catch(e){ if(!silent) st.textContent='⚠️ '+e.message; if(/Ukendt brugerkode/.test(e.message)){ UC.set(''); drawMe(null); } } }
@@ -782,7 +782,7 @@ $('pmSync').onclick=()=>userSync(false);
 $('pmOut').onclick=()=>{ UC.set(''); drawMe(null); };
 setTimeout(()=>userSync(true),3000);
 // back up songs made on this device (OMR) to the member's profile
-async function backupToProfile(s){ if(!UC.get()) return; try{ const r=await meApi('me/songs',{method:'POST',body:JSON.stringify({title:s.title,instr:s.instr,voice:s.voice,xml:s.xml,settings:s.settings})});
+async function backupToProfile(s){ if(!UC.get()) return; try{ const r=await meApi('me/songs',{method:'POST',body:JSON.stringify({id:s.usong||undefined,title:s.title,instr:s.instr,voice:s.voice,xml:s.xml,settings:s.settings})});
   s.usong=r.id; s.uUpdated=r.updated; await DB.put(s); }catch(e){} }
 $('admBoxSave').onclick=async()=>{ const st=$('admBoxSt'); st.textContent='Gemmer…';
   try{ const j=await admApi('box/config',{method:'POST',body:JSON.stringify({link:$('admBoxLink').value.trim()})}); boxOn=j.box;
@@ -957,7 +957,18 @@ function showSuspects(){ const box=$('edSus'); if(!box) return; box.innerHTML=''
   if(!bad.length){ box.textContent='Ingen takter med forkert længde fundet.'; return; }
   box.append('Tjek disse takter (længden passer ikke med taktarten): ');
   for(const m of bad){ const b=document.createElement('button'); b.textContent='T. '+m.num; b.style.margin='2px'; b.onclick=()=>{ cursorTo(m.start); openEditor(m.num); }; box.appendChild(b); } }
-$('btnEdit').onclick=()=>setEdit(!editMode);
+// shared parts (from the orchestra library or given by the admin) can only be changed by the admin;
+// a member can make their own copy and edit that – the original is never touched
+const ADM={ get(){ try{ return sessionStorage.getItem('oncue_admin')==='1'; }catch(e){ return false; } }, set(){ try{ sessionStorage.setItem('oncue_admin','1'); }catch(e){} } };
+function isShared(s){ return !!(s&&(s.lib||s.ushared)); }
+$('btnEdit').onclick=async()=>{ if(editMode) return setEdit(false);
+  const s=LIB.find(x=>x.id===curId);
+  if(isShared(s)&&!ADM.get()){
+    if(!confirm('"'+songLabel(s)+'" er en delt stemme fra orkestret, og den kan kun rettes af en admin.\n\nVil du lave din egen kopi, som du kan rette i? Originalen bliver ikke ændret.')) return;
+    const c=Object.assign({},s,{id:'s'+Date.now(),title:(s.title||'')+' (min kopi)',created:Date.now()}); delete c.lib; delete c.libUpdated; delete c.usong; delete c.uUpdated; delete c.ushared;
+    await DB.put(c); backupToProfile(c); await refreshLib(c.id); await openSong(c.id); setEdit(true); pos.textContent='Du retter i din egen kopi'; return; }
+  setEdit(true);
+  if(isShared(s)) pos.textContent='Admin: husk at lægge den rettede stemme i lageret (📚 → Admin), så alle får den'; };
 function xdoc(){ return new DOMParser().parseFromString(curXML,'application/xml'); }
 function xm(d,num){ return [...d.querySelectorAll('part > measure')].find(m=>+m.getAttribute('number')===num); }
 function divOf(d){ return +(d.querySelector('divisions')?.textContent||1); }
@@ -975,7 +986,8 @@ function fitRest(d,m){ // a bar that holds only a whole-bar rest: make the rest 
   const [b,t]=timeAt(d,+m.getAttribute('number')); const notes=[...m.querySelectorAll('note')];
   if(notes.length&&notes.every(n=>n.querySelector('rest'))){ notes.forEach(n=>n.remove()); const e=emptyBar(d,b,t); m.append(...e.children); } }
 async function commit(d,msg){ renumber(d); const x=new XMLSerializer().serializeToString(d);
-  await loadSong(x); { const cs=LIB.find(z=>z.id===curId); if(cs) applySettings(cs); } await saveCur(x); showSuspects(); if(msg) pos.textContent=msg; $('ed').hidden=true; }
+  await loadSong(x); { const cs=LIB.find(z=>z.id===curId); if(cs) applySettings(cs); } await saveCur(x);
+  { const cs=LIB.find(z=>z.id===curId); if(cs&&!isShared(cs)&&UC.get()) backupToProfile(cs); } showSuspects(); if(msg) pos.textContent=msg; $('ed').hidden=true; }
 function mrInfo(d,num){ const m=xm(d,num); const mr=m&&m.querySelector('multiple-rest'); return mr?+mr.textContent:0; }
 function openEditor(num){
   const d=xdoc(), m=xm(d,num); if(!m) return; const [b,t]=timeAt(d,num), mr=mrInfo(d,num);
@@ -1102,7 +1114,7 @@ $('libPut').onclick=async()=>{ const s=LIB.find(x=>x.id===curId), st=$('libPutSt
   try{ const r=await fetch('api/library',{method:'POST',headers:{'Content-Type':'application/json','X-Admin-Code':$('libAdmin').value.trim()},
       body:JSON.stringify({id:s.lib||undefined,title:s.title,instr:instrOf(s),voice:voiceOf(s),xml:s.xml,settings:s.settings||{}})});
     const j=await r.json(); if(!r.ok) throw new Error(j.detail||r.statusText);
-    s.lib=j.id; s.libUpdated=j.updated; await DB.put(s); st.textContent='✅ '+songLabel(s)+' ligger i lageret'; libShow(); }
+    s.lib=j.id; s.libUpdated=j.updated; await DB.put(s); ADM.set(); st.textContent='✅ '+songLabel(s)+' ligger i lageret'; libShow(); }
   catch(e){ st.textContent='⚠️ '+e.message; } };
 // quietly fetch new/updated songs for my part when the app opens
 setTimeout(()=>{ if(code()&&ME.get().instr) libSyncMine(true); },2500);
