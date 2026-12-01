@@ -100,6 +100,8 @@ Koden virker i 7 dage.
 ## Noder fra Box (read-only)
 OnCue læser kun filen og skriver aldrig noget tilbage til Box. OMR-serveren sletter sin kopi, når noderne er genkendt.
 
+**📦 Orkestrets Box (anbefalet):** Sæt `BOX_LINK` i Portainer til det delte link til orkestrets Box-mappe (delt med *People with the link* / *Can view and download*). Så får importen knappen **📦 Orkestrets Box**, hvor man kan søge og bladre i mapperne og vælge en PDF – siderne med ens egen stemme vælges bagefter i sidevælgeren. Linket må aldrig stå i git, da repoet er offentligt.
+
 **Første gang på iPhone/iPad:**
 1. Installér appen **Box** fra App Store, og log ind.
 2. Åbn appen **Filer** → fanen **Gennemse** → **⋯** (øverst til højre) → **Rediger**.
