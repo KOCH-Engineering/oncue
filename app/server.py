@@ -216,7 +216,7 @@ def version():
     return {"build": os.environ.get("ONCUE_BUILD", "0"), "sha": sha, "short": sha[:7],
             "date": os.environ.get("ONCUE_BUILD_DATE", ""),
             "url": f"https://github.com/KOCH-Engineering/oncue/commit/{sha}" if sha != "dev" else "",
-            "update": upd, "latest": new[:7] if upd else "", "checked": bool(new)}
+            "update": upd, "latest": new[:7] if upd else "", "checked": bool(new), "box": bool(BOX_LINK)}
 
 
 @app.get("/api/ping")
@@ -290,6 +290,97 @@ def _public_host(host: str) -> bool:
         return True
     except Exception:
         return False
+
+
+# ---------------------------------------------------------------- Box (shared folder, read-only)
+BOX_LINK = os.environ.get("BOX_LINK", "").strip()
+_box_cache: dict = {}
+_box_names: dict = {}
+
+
+def _box_get(url: str) -> str:
+    import urllib.request
+    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+                                               "(KHTML, like Gecko) Chrome/131.0 Safari/537.36", "Accept-Language": "da,en;q=0.8"})
+    return urllib.request.urlopen(req, timeout=20).read().decode("utf-8", "replace")
+
+
+def _box_stream(html: str) -> dict:
+    """Box embeds the folder listing as JSON in the page (Box.postStreamData = {...};)."""
+    m = re.search(r"postStreamData\s*=\s*(\{.*?\});\s*\n", html, re.S) or re.search(r"postStreamData\s*=\s*(\{.*?\})\s*;?\s*</script>", html, re.S)
+    if not m:
+        raise HTTPException(502, "Kunne ikke læse mappen fra Box (ukendt sideformat – er linket delt med 'People with the link'?)")
+    data = json.loads(m.group(1))
+    for k, v in data.items():
+        if "shared-folder" in k and isinstance(v, dict):
+            return v
+    raise HTTPException(502, "Box-siden indeholdt ingen mappeliste")
+
+
+def _box_base():
+    m = re.match(r"(https://[\w.-]*box\.com)/s/([A-Za-z0-9]+)", BOX_LINK)
+    if not m:
+        raise HTTPException(404, "Ingen Box-mappe sat op (BOX_LINK)")
+    return m.group(1), m.group(2)
+
+
+@app.get("/api/box")
+def box_list(folder: str = "", x_access_code: str | None = Header(None)):
+    """List a folder of the orchestra's shared Box folder (cached 10 min)."""
+    check_code(x_access_code)
+    host, name = _box_base()
+    key = folder or "root"
+    hit = _box_cache.get(key)
+    if hit and time.time() - hit[0] < 600:
+        return hit[1]
+    base = f"{host}/s/{name}" + (f"/folder/{folder}" if folder else "")
+    items, page, pages, title, crumbs = [], 1, 1, "", []
+    while page <= pages and page <= 40:
+        sf = _box_stream(_box_get(base + (f"?page={page}" if page > 1 else "")))
+        pages = int(sf.get("pageCount") or 1)
+        title = title or sf.get("currentFolderName") or (sf.get("folder") or {}).get("name") or ""
+        crumbs = crumbs or [{"id": str(c.get("id")), "name": c.get("name")} for c in (sf.get("breadcrumbs") or sf.get("folderPath") or []) if isinstance(c, dict)]
+        for it in sf.get("items") or []:
+            tid = str(it.get("typedID") or "")
+            typ = it.get("type") or ("folder" if tid.startswith("d_") else "file")
+            iid = str(it.get("id") or tid[2:])
+            nm = it.get("name") or ""
+            items.append({"id": iid, "type": typ, "name": nm, "size": it.get("itemSize") or it.get("size"),
+                          "date": it.get("contentUpdated") or it.get("date")})
+            if typ == "file":
+                _box_names[iid] = nm
+        page += 1
+    items.sort(key=lambda x: (x["type"] != "folder", x["name"].lower()))
+    out = {"folder": folder, "title": title, "crumbs": crumbs, "items": items}
+    if not items:
+        out["keys"] = sorted(sf.keys())  # helps if Box changes its page format
+    _box_cache[key] = (time.time(), out)
+    return out
+
+
+@app.get("/api/box/file")
+def box_file(id: str, x_access_code: str | None = Header(None)):
+    """Download one file from the shared Box folder (read-only)."""
+    import urllib.request, urllib.parse
+    check_code(x_access_code)
+    host, name = _box_base()
+    if not re.fullmatch(r"\d+", id):
+        raise HTTPException(400, "Ugyldigt fil-id")
+    url = f"{host}/index.php?rm=box_download_shared_file&shared_name={name}&file_id=f_{id}"
+    r = urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 OnCue"}), timeout=60)
+    data = r.read(60 * 1024 * 1024 + 1)
+    if len(data) > 60 * 1024 * 1024:
+        raise HTTPException(413, "Filen er større end 60 MB")
+    if data[:4] == b"%PDF":
+        ctype = "application/pdf"
+    elif data[:3] == b"\xff\xd8\xff":
+        ctype = "image/jpeg"
+    elif data[:8] == b"\x89PNG\r\n\x1a\n":
+        ctype = "image/png"
+    else:
+        raise HTTPException(415, "Filen er hverken en PDF eller et billede")
+    nm = _box_names.get(id, "box-fil")
+    return Response(data, media_type=ctype, headers={"X-Filename": urllib.parse.quote(nm)})
 
 
 @app.post("/api/fetch")

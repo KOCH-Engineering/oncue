@@ -42,6 +42,9 @@ input[type=number]{width:64px}
 .drop{border:2px dashed #cfd8ea;border-radius:12px;padding:10px;text-align:center;color:var(--muted);font-size:14px;margin:8px 0}
 .drop.on{border-color:var(--acc);background:#eef4ff}
 @media (hover:none){.drop{display:none}}
+.boxlist{max-height:55vh;overflow:auto;margin-top:6px;border-top:1px solid #e3e8f2}
+.boxlist div{display:flex;gap:8px;align-items:center;padding:9px 6px;border-bottom:1px solid #eef1f6;cursor:pointer;font-size:15px}
+.boxlist div:hover{background:#eef4ff}.boxlist .sz{margin-left:auto;color:var(--muted);font-size:12px;white-space:nowrap}
 .pick{border:1px solid #cfd8ea;border-radius:12px;padding:10px;margin:8px 0;background:#f8faff}
 .pickhd{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .pickgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(440px,100%),1fr));gap:10px;max-height:70vh;overflow:auto;padding:2px}
@@ -137,6 +140,11 @@ header.folded #settings{display:none}
     <label class="srcbtn">📄<b>PDF / filer</b><span>PC, Filer-appen, Box, iCloud</span><input type="file" id="impFiles" accept="application/pdf,image/*" multiple></label>
   </div>
   <div class="urlrow"><input id="impUrl" inputmode="url" autocomplete="off" placeholder="🔗 Delingslink fra Box, Dropbox, Google Drive eller OneDrive"><button id="impUrlGo">Hent</button></div>
+  <p id="boxRow" hidden><button id="boxOpen">📦 Orkestrets Box</button> <span class="small">Bladr i orkestrets nodearkiv og vælg en PDF</span></p>
+  <div id="boxP" class="pick" hidden><div class="pickhd"><b>📦 Orkestrets Box</b><span style="flex:1"></span><button id="boxClose">Luk</button></div>
+    <div id="boxCrumbs" class="small" style="margin:6px 0"></div>
+    <input id="boxFilter" placeholder="🔎 Søg i mappen, f.eks. Christmas eller Trumpet" autocomplete="off" style="width:100%;box-sizing:border-box">
+    <div id="boxList" class="boxlist"></div></div>
   <div id="impDrop" class="drop">Træk filer hertil – eller indsæt et skærmbillede med Ctrl+V</div>
   <div id="impList" class="thumbs"></div>
   <div id="pdfPick" class="pick" hidden><div class="pickhd"><b id="pickName"></b> <span id="pickCnt" class="small"></span>
@@ -672,6 +680,34 @@ async function loadPdfThumbs(e){ try{ const fd=new FormData(); fd.append('file',
     const j=await r.json(); e.thumbs=j.thumbs; e.heads=j.heads||j.thumbs; e.n=j.pages; e.sel=j.pages<=3?[...Array(j.pages).keys()].map(i=>i+1):[];
     drawPages(); if(j.pages>3) openPick(e); }
   catch(err){ e.err=err.message; drawPages(); setStatus('⚠️ Kunne ikke vise siderne i '+e.f.name+': '+err.message+(/kode/i.test(err.message)?' – udfyld orkesterkoden og vælg filen igen.':''),true); } }
+// ---- the orchestra's shared Box folder (read-only, via the server)
+let boxStack=[{id:'',name:'Nodearkiv'}], boxItems=[];
+fetch('api/version',{cache:'no-store'}).then(r=>r.json()).then(v=>{ if(v.box) $('boxRow').hidden=false; }).catch(()=>{});
+async function boxLoad(){ const cur=boxStack[boxStack.length-1]; $('boxList').innerHTML='<div class="small">Henter…</div>'; $('boxFilter').value='';
+  $('boxCrumbs').innerHTML=''; boxStack.forEach((c,i)=>{ const a=document.createElement('a'); a.href='#'; a.textContent=c.name; a.onclick=ev=>{ ev.preventDefault(); boxStack=boxStack.slice(0,i+1); boxLoad(); };
+    if(i) $('boxCrumbs').append(' › '); $('boxCrumbs').appendChild(a); });
+  try{ const r=await fetch('api/box?folder='+encodeURIComponent(cur.id),{headers:{'X-Access-Code':$('code').value.trim()}});
+    if(!r.ok) throw new Error((await r.json().catch(()=>({detail:r.statusText}))).detail);
+    const j=await r.json(); boxItems=j.items; if(!boxItems.length&&j.keys) console.warn('Box keys',j.keys); boxDraw(); }
+  catch(e){ $('boxList').innerHTML=''; setStatus('⚠️ Box: '+e.message,true); } }
+function boxDraw(){ const q=$('boxFilter').value.trim().toLowerCase(), L=$('boxList'); L.innerHTML='';
+  const its=boxItems.filter(i=>!q||i.name.toLowerCase().includes(q));
+  if(!its.length){ L.innerHTML='<div class="small">'+(q?'Intet matcher søgningen':'Mappen er tom')+'</div>'; return; }
+  for(const it of its.slice(0,400)){ const d=document.createElement('div'); const pdf=/\.(pdf|jpe?g|png)$/i.test(it.name);
+    d.innerHTML='<span></span><span class="nm"></span><span class="sz"></span>'; d.children[0].textContent=it.type==='folder'?'📁':pdf?'📄':'▫️';
+    d.children[1].textContent=it.name; d.children[2].textContent=it.size?(it.size>1e6?(it.size/1e6).toFixed(1)+' MB':Math.round(it.size/1e3)+' kB'):'';
+    if(it.type!=='folder'&&!pdf){ d.style.opacity=.5; d.style.cursor='default'; }
+    d.onclick=async()=>{ if(it.type==='folder'){ boxStack.push({id:it.id,name:it.name}); boxLoad(); return; } if(!pdf) return;
+      setStatus('Henter '+it.name+' fra Box…');
+      try{ const r=await fetch('api/box/file?id='+it.id,{headers:{'X-Access-Code':$('code').value.trim()}});
+        if(!r.ok) throw new Error((await r.json().catch(()=>({detail:r.statusText}))).detail);
+        const b=await r.blob(); if(!$('impTitle').value&&boxStack.length>1) $('impTitle').value=boxStack[boxStack.length-1].name;
+        addPages([new File([b],it.name,{type:b.type})]); setStatus('✅ Hentet fra Box: '+it.name); }
+      catch(e){ setStatus('⚠️ Box: '+e.message,true); } };
+    L.appendChild(d); } }
+$('boxOpen').onclick=()=>{ try{ localStorage.setItem('na_code',$('code').value.trim()); }catch(e){} $('boxP').hidden=false; boxLoad(); };
+$('boxClose').onclick=()=>{ $('boxP').hidden=true; };
+$('boxFilter').addEventListener('input',boxDraw);
 let pickE=null;
 function openPick(e){ pickE=e; $('pdfPick').hidden=false; $('pickName').textContent=e.f.name; drawPick(); $('pdfPick').scrollIntoView({behavior:'smooth',block:'start'}); }
 function drawPick(){ const e=pickE, G=$('pickGrid'); G.innerHTML=''; $('pickCnt').textContent=e.sel.length+' af '+e.n+' sider valgt';

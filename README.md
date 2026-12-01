@@ -118,6 +118,7 @@ OnCue læser kun filen og skriver aldrig noget tilbage til Box. OMR-serveren sle
 | `ACCESS_CODE` | (tom = ingen kode) | Orkesterkode til OMR-serveren |
 | `ONCUE_PORT` | 8090 | Port på Pi'en |
 | `ADMIN_CODE` | (tom = deling slået fra) | Admin-kode til at lave delingskoder |
+| `BOX_LINK` | (tom = slået fra) | Delt Box-mappe med orkestrets noder, f.eks. `https://app.box.com/s/…` – giver knappen **📦 Orkestrets Box** i importen. Sæt den kun i Portainer, aldrig i git |
 | `SHARE_TTL` | 604800 | Sekunder en delingskode virker (7 dage) |
 | `MAX_PAGES` | 12 | Højst sider pr. upload |
 | `MAX_SIDE` | 3600 | Større fotos bliver skaleret ned (px) |

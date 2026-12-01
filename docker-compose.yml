@@ -13,6 +13,7 @@ services:
       MAX_PAGES: "${MAX_PAGES:-12}"
       HOMR_TIMEOUT: "${HOMR_TIMEOUT:-1500}"
       ADMIN_CODE: "${ADMIN_CODE:-}"
+      BOX_LINK: "${BOX_LINK:-}"   # shared Box folder with the orchestra's sheet music (set in Portainer, never in git)
     volumes:
       - oncue-data:/data        # admin share codes survive updates
     deploy:
