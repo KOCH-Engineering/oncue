@@ -36,7 +36,8 @@ input[type=number]{width:64px}
 #fstart{background:#1e8e3e}
 .barbox{position:absolute;pointer-events:none;border-radius:6px;z-index:5}
 .barbox.hov{background:#1f5fc41f;outline:1px solid #1f5fc455}
-.barbox.pick{outline:3px solid #1e8e3e;background:#1e8e3e14}
+.barbox.pick{outline:3px solid #1e8e3e;background:#1e8e3e14;transition:opacity 1s}
+.barbox.pick.fade{opacity:0}
 #fskip small{opacity:.8;font-size:14px}
 .panel{margin:12px;padding:12px 16px;background:#fff;border:1px solid #e5e0d8;border-radius:12px}
 .panel h2{font-size:17px;margin:4px 0 8px}.small{font-size:14px;color:var(--muted)}
@@ -602,6 +603,9 @@ function pTick(){ raf=0; const pb=document.getElementById('pbar');
   raf=requestAnimationFrame(pTick); }
 function jumpTarget(r){ return S.busy.has(r.b+1)&&curM<r.b ? r.b : r.b+1; }
 function markNext(){ const r=runAt(curM); const btn=document.getElementById('next');
+  // the green start frame fades out once the music has moved on from that bar
+  if(pickNum!=null&&playing&&curM!==pickNum&&!(runAt(pickNum)&&runAt(pickNum)===r)){ const e=document.getElementById('barPick'); pickNum=null;
+    if(e&&!e.hidden){ e.classList.add('fade'); setTimeout(()=>{ if(e.classList.contains('fade')){ e.hidden=true; e.classList.remove('fade'); } },1000); } }
   btn.disabled=!(r&&jumpTarget(r)>curM&&jumpTarget(r)<=S.last); btn.style.opacity=btn.disabled?0.45:1;
   // floating button while a rest is being counted, so you don't have to reach for the toolbar
   const f=document.getElementById('fskip'); f.hidden=!(playing&&!btn.disabled);
@@ -648,9 +652,9 @@ function barAt(cx,cy){ const svg=document.querySelector('#score svg'); if(!svg||
     const x=ps.AbsolutePosition.x*z, y=(ps.AbsolutePosition.y-3)*z, w=ps.Size.width*z, h=10*z;
     if(px>=x&&px<=x+w&&py>=y&&py<=y+h) return {num:gm.MeasureNumber, left:rc.left+scrollX+x/sc, top:rc.top+scrollY+y/sc, width:w/sc, height:h/sc}; }
   return null; }
-function boxAt(id,b,cls){ let e=document.getElementById(id); if(!b){ if(e) e.hidden=true; return; }
+function boxAt(id,b,cls){ let e=document.getElementById(id); if(!b){ if(e){ e.hidden=true; e.classList.remove('fade'); } return; }
   if(!e){ e=document.createElement('div'); e.id=id; e.className=cls; document.body.appendChild(e); }
-  Object.assign(e.style,{left:b.left+'px',top:b.top+'px',width:b.width+'px',height:b.height+'px'}); e.hidden=false; }
+  Object.assign(e.style,{left:b.left+'px',top:b.top+'px',width:b.width+'px',height:b.height+'px'}); e.className=cls; e.hidden=false; }
 let lastMouse=null; addEventListener('scroll',()=>{ const h=document.getElementById('barHover'); if(!h||h.hidden||!lastMouse) return; const b=barAt(lastMouse[0],lastMouse[1]); boxAt('barHover',b&&M(b.num)?b:null,'barbox hov'); },{passive:true});
 document.getElementById('score').addEventListener('mousemove',e=>{ if(Date.now()-touchT<1500) return; lastMouse=[e.clientX,e.clientY]; const b=barAt(e.clientX,e.clientY); boxAt('barHover',b&&M(b.num)?b:null,'barbox hov'); });
 document.getElementById('score').addEventListener('mouseleave',()=>{ lastMouse=null; boxAt('barHover',null); });
