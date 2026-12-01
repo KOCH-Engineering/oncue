@@ -300,7 +300,7 @@ header.folded #settings{display:none}
   <p id="shCopy" class="small" hidden>⚠️ Del kun noder uden for orkestret, hvis I har lov til det.</p>
   <p><input id="shUrl" readonly style="width:100%;box-sizing:border-box;font-size:14px"></p>
   <p class="shbtns"><button id="shCp" class="primary">📋 Kopiér link</button> <button id="shMail">✉️ E-mail</button> <button id="shSms">💬 SMS</button> <button id="shNative" hidden>📤 Del…</button> <span id="shSt" class="small"></span></p>
-  <div id="shAdm" hidden><p class="small" style="margin:10px 0 4px">Admin: læg sangen direkte i en brugers profil</p>
+  <div id="shAdm" hidden><p class="small" style="margin:10px 0 4px">👥 Send direkte til en i orkestret – sangen lander i modtagerens OnCue (ingen ny indscanning)</p>
     <select id="shUser"></select> <button id="shSend">Send til brugeren</button></div>
 </div></div>
 <div id="score">Indlæser noder…</div>
@@ -1344,8 +1344,8 @@ $('btnLink').onclick=async()=>{ const cur=LIB.find(x=>x.id===curId), bar=pickNum
   shCtx={cur,demo:curDemo,bar,tempo:tempo.value,to:+to.value<S.last?to.value:'',loop:loop.checked,share:null,title:(cur?songLabel(cur):(S.title||'OnCue demo'))};
   $('shTitle').textContent=shCtx.title; $('shBar').textContent=bar; $('shTempo').textContent=shCtx.tempo; $('shLoop').textContent=shCtx.loop?(' og loop'+(shCtx.to?' til takt '+shCtx.to:'')):'';
   $('shOrkTxt').textContent=(cur&&!cur.lib)?'(din egen sang: linket virker i 7 dage)':'(permanent link – kræver orkesterkoden)';
-  $('shNative').hidden=!navigator.share; $('shAdm').hidden=!(ADM.get()&&cur);
-  if(!$('shAdm').hidden){ try{ const us=await admApi('admin/users'); $('shUser').innerHTML=us.map(u=>'<option value="'+u.code+'"></option>').join(''); [...$('shUser').options].forEach((o,i)=>o.textContent=(us[i].name||'?')+' – '+(us[i].voice?us[i].voice+' ':'')+(us[i].instr||'').toLowerCase()); }catch(e){ $('shAdm').hidden=true; } }
+  $('shNative').hidden=!navigator.share; $('shAdm').hidden=!(cur&&(UC.get()||ADM.get())); shCtx.via=UC.get()?'member':'admin';
+  if(!$('shAdm').hidden){ try{ const us=shCtx.via==='member'?(await meApi('members')).map(u=>Object.assign(u,{code:u.id})):await admApi('admin/users'); $('shUser').innerHTML=us.map(u=>'<option value="'+u.code+'"></option>').join(''); [...$('shUser').options].forEach((o,i)=>o.textContent=(us[i].name||'?')+' – '+(us[i].voice?us[i].voice+' ':'')+(us[i].instr||'').toLowerCase()); }catch(e){ $('shAdm').hidden=true; } }
   $('shareDlg').hidden=false; dlog('del-dialog takt '+bar); shareRefresh(); };
 for(const r of document.querySelectorAll('input[name=shWho]')) r.onchange=shareRefresh;
 $('wnClose').onclick=()=>{ $('welcomeNew').hidden=true; }; $('wnHome').onclick=()=>{ $('wnHomeTxt').hidden=!$('wnHomeTxt').hidden; };
@@ -1355,7 +1355,8 @@ $('shCp').onclick=async()=>{ if(!$('shUrl').value) return; try{ await navigator.
 $('shMail').onclick=()=>{ if(!$('shUrl').value) return; location.href='mailto:?subject='+encodeURIComponent('OnCue: '+shCtx.title)+'&body='+encodeURIComponent(shText()+'\n\n'+$('shUrl').value+'\n\nÅbn linket på din telefon, iPad eller PC. Er du ny i OnCue, så guider appen dig til at oprette en gratis profil.'); };
 $('shSms').onclick=()=>{ if(!$('shUrl').value) return; location.href='sms:?&body='+encodeURIComponent(shText()+' '+$('shUrl').value); };
 $('shNative').onclick=async()=>{ if(!$('shUrl').value) return; try{ await navigator.share({title:'OnCue: '+shCtx.title,text:shText(),url:$('shUrl').value}); }catch(e){} };
-$('shSend').onclick=async()=>{ const c=shCtx.cur; try{ await admApi('admin/users/'+$('shUser').value+'/songs',{method:'POST',body:JSON.stringify({xml:c.xml,title:c.title,instr:instrOf(c),voice:voiceOf(c)})});
+$('shSend').onclick=async()=>{ const c=shCtx.cur, song={xml:c.xml,title:c.title,instr:instrOf(c),voice:voiceOf(c),settings:c.settings||{}}; try{
+  if(shCtx.via==='member') await meApi('me/send',{method:'POST',body:JSON.stringify({to:$('shUser').value,song})}); else await admApi('admin/users/'+$('shUser').value+'/songs',{method:'POST',body:JSON.stringify(song)});
   $('shSt').textContent='✅ Sendt – brugeren får sangen, næste gang OnCue åbnes'; }catch(e){ $('shSt').textContent='⚠️ '+e.message; } };
 async function openLink(q){ try{ const ref=q.get('open'); let c=code(); dlog('åbn delt link '+ref);
     const need=async()=>{ if(!c){ c=(prompt('Skriv orkesterkoden for at åbne sangen:')||'').trim(); try{ localStorage.setItem('na_code',c); }catch(e){} } };

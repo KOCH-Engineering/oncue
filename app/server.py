@@ -862,6 +862,36 @@ def me_song_del(sid: str, x_user_code: str | None = Header(None)):
     return {"ok": True}
 
 
+# ---- members sending songs to each other (no codes, e-mails or phone numbers are revealed)
+def _mid(code: str) -> str:
+    import hashlib
+    return hashlib.sha256(("oncue:" + _ucode(code)).encode()).hexdigest()[:12]
+
+
+@app.get("/api/members")
+def members(x_user_code: str | None = Header(None)):
+    me = _uload(x_user_code or ""); out = []
+    for c in sorted(os.listdir(USERS_DIR)):
+        try:
+            u = _uload(c)
+        except HTTPException:
+            continue
+        if u["code"] != me["code"]:
+            out.append({"id": _mid(u["code"]), "name": u.get("name") or "?", "instr": u.get("instr") or "", "voice": u.get("voice") or ""})
+    return sorted(out, key=lambda u: (u["instr"], u["voice"], u["name"].lower()))
+
+
+@app.post("/api/me/send")
+def me_send(body: dict = Body(...), x_user_code: str | None = Header(None)):
+    """Put a song straight into another member's profile – they get it next time OnCue opens."""
+    me = _uload(x_user_code or ""); to = str(body.get("to") or "")
+    for c in os.listdir(USERS_DIR):
+        if _mid(c) == to:
+            song = body.get("song") or {}
+            return _usong_put(c, song, "fra " + (me.get("name") or "en bruger"))
+    raise HTTPException(404, "Modtageren findes ikke")
+
+
 # ---- admin
 @app.get("/api/admin/users")
 def adm_users(x_admin_code: str | None = Header(None)):
