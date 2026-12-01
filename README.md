@@ -2,7 +2,7 @@
 
 # OnCue
 
-**Ram din indsats – hver gang.**
+**Vær på beatet – hver gang.**
 
 OnCue laver et foto eller en PDF af din nodestemme om til noder, du kan afspille: med metronom, indtælling, overspring af pauser, stiknoder, swing og ventilgreb. Den er lavet til musikere i harmoni- og byorkestre, der øver deres egen stemme hjemme.
 
