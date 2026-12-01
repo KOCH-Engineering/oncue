@@ -57,6 +57,20 @@ Sangene på telefonerne bliver ikke berørt af opdateringer.
 4. **✏️ Ret** → tryk på en takt for at rette pauselængde, taktart, optakt, eller indsætte/slette takter. Takter, hvor længden ikke passer, bliver listet øverst.
 5. Færdige MusicXML-filer: **📷 Ny sang** → **Åbn MusicXML-fil i stedet**.
 
+## Noder fra Box (read-only)
+OnCue læser kun filen og skriver aldrig noget tilbage til Box. OMR-serveren sletter sin kopi, når noderne er genkendt.
+
+**Første gang på iPhone/iPad:**
+1. Installér appen **Box** fra App Store, og log ind.
+2. Åbn appen **Filer** → fanen **Gennemse** → **⋯** (øverst til højre) → **Rediger**.
+3. Slå **Box** til, og tryk **OK**.
+
+**Hent en PDF ind i OnCue:**
+1. Åbn OnCue: `http://<Pi-IP>:8090`
+2. Tryk **📷 Ny sang** → feltet **Fotos / PDF** → **Vælg fil** / **Gennemse**.
+3. Vælg **Box** under **Placeringer**, og find PDF'en med din stemme.
+4. Udfyld titel og stemme, skriv orkesterkoden, og tryk **Genkend noder**.
+
 ## Miljøvariabler
 | Variabel | Standard | Betydning |
 |---|---|---|
