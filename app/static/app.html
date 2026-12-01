@@ -94,6 +94,7 @@ header.folded #settings{display:none}
   <label>Sang <select id="song"></select></label>
   <button id="btnLib">📚 Orkestrets lager</button>
   <button id="btnImport">📥 Importér</button>
+  <button id="btnGrb">🎺 Greb</button>
   <button id="btnEdit">✏️ Ret</button>
   <button id="btnInfo">ⓘ</button>
   <input type="file" id="file" multiple accept=".musicxml,.xml,application/vnd.recordare.musicxml+xml" style="display:none">
@@ -139,6 +140,14 @@ header.folded #settings{display:none}
   <h2 style="margin-top:18px">Hent en delt sang</h2>
   <div class="grid"><label class="blk">Delingskode <input id="shareGet" autocomplete="off" autocapitalize="characters" placeholder="f.eks. K7Q2MX"></label></div>
   <p><button id="shareGetGo">Hent sang</button> <span id="shareGetSt" class="small"></span></p>
+</section>
+<section id="grb" class="panel" hidden>
+  <h2>🎺 Grebstabel – trompet (B♭)</h2>
+  <p class="small">Vis en skala med ventilgreb over hver node. Tonerne er skrevet (som på dine noder). Tryk ▶ for at høre den, eller tryk på en node for at starte derfra.</p>
+  <div class="grid"><label class="blk">Skala <select id="grbKey"></select></label>
+  <label class="blk">Type <select id="grbType"><option value="maj">Dur</option><option value="hmin">Mol (harmonisk)</option><option value="chr">Kromatisk</option></select></label>
+  <label class="blk">Toneomfang <select id="grbRange"><option value="1">1 oktav</option><option value="2" selected>2 oktaver (hvis muligt)</option><option value="all">Hele trompetens omfang</option></select></label></div>
+  <p><button id="grbGo" class="primary">Vis grebstabel</button> <span class="small">Kromatisk viser alle toner fra lavt F♯ til højt C – med ♯ op og ♭ ned.</span></p>
 </section>
 <section id="libp" class="panel" hidden>
   <h2>📚 Orkestrets lager</h2>
@@ -594,6 +603,47 @@ $('tempo').addEventListener('change',()=>saveCur());
 // ================= import: photo/PDF -> OMR server -> library =================
 function code(){ try{ return localStorage.getItem('na_code')||''; }catch(e){ return ''; } }
 function setStatus(t,err){ const el=$('impStatus'); el.textContent=t; el.style.color=err?'#b00020':'inherit'; }
+// ---- fingering chart: generate a scale as MusicXML and show it with valve numbers
+const KEYS=[['C',0],['G',1],['D',2],['A',3],['E',4],['H',5],['F♯',6],['F',-1],['B♭',-2],['E♭',-3],['A♭',-4],['D♭',-5],['G♭',-6]];
+const LET='CDEFGAB', PC={C:0,D:2,E:4,F:5,G:7,A:9,B:11};
+fillSel($('grbKey'),KEYS.map(k=>k[0]),'C');
+function spell(midi,letter){ // pitch on a given letter: returns [step,alter,octave]
+  let oct=Math.floor(midi/12)-1, d=midi-(PC[letter]+12*(oct+1));
+  if(d>6){ d-=12; oct++; } else if(d<-6){ d+=12; oct--; } return [letter,d,oct]; }
+function scaleXml(keyName,type,range){
+  const LO=54,HI=84, kf=(KEYS.find(k=>k[0]===keyName)||KEYS[0])[1];
+  const tonLetter=keyName[0]==='H'?'B':keyName[0], tonPc=(PC[tonLetter]+(keyName.includes('♯')?1:keyName.includes('♭')?-1:0)+12)%12;
+  let up=[], down=[], fifths=kf, title;
+  if(type==='chr'){ fifths=0; title='Kromatisk skala';
+    const SH=['C','C','D','D','E','F','F','G','G','A','A','B'], FL=['C','D','D','E','E','F','G','G','A','A','B','B'];
+    for(let m=LO;m<=HI;m++) up.push(spell(m,SH[m%12]));
+    for(let m=HI-1;m>=LO;m--) down.push(spell(m,FL[m%12])); }
+  else{ const steps=type==='maj'?[2,2,1,2,2,2,1]:[2,1,2,2,1,3,1]; if(type==='hmin') fifths=kf-3;
+    const tl=type==='hmin'?LET[(LET.indexOf(tonLetter)+5)%7]:tonLetter; // relative minor tonic letter (6th degree)
+    let t=(type==='hmin'?(tonPc+9)%12:tonPc); let start=LO+((t-LO%12)+12)%12; if(start<55) start+=12; // lowest tonic >= G3-ish
+    const oct=range==='1'?1:range==='2'?2:4; let m=start, li=LET.indexOf(tl), notes=[spell(m,LET[li])];
+    for(let o=0;o<oct;o++){ let ok=true; const seg=[]; let mm=m, ll=li;
+      for(const st of steps){ mm+=st; ll=(ll+1)%7; if(mm>HI){ ok=false; break; } seg.push(spell(mm,LET[ll])); }
+      if(!ok) break; notes.push(...seg); m=mm; li=ll; }
+    if(range==='all'){ // every scale note within the trumpet's range, from the lowest to the highest
+      const deg=[0]; for(const st of steps.slice(0,6)) deg.push(deg[deg.length-1]+st); const t0=t, l0=LET.indexOf(tl); notes=[];
+      for(let mm=LO;mm<=HI;mm++){ const k=deg.indexOf((mm-t0+120)%12); if(k>=0) notes.push(spell(mm,LET[(l0+k)%7])); } }
+    up=notes; down=notes.slice(0,-1).reverse();
+    const nn=n=>(n[0]==='B'&&!n[1]?'H':n[0]==='B'&&n[1]===-1?'B♭':n[0]+(n[1]>0?'♯':n[1]<0?'♭':''));
+    title=type==='maj'?keyName+'-dur':nn(up[0]).toLowerCase()+'-mol (harmonisk)'; }
+  const all=[...up,...down]; let xml='', i=0, bar=1;
+  const note=(n,dur,type)=>'<note><pitch><step>'+n[0]+'</step>'+(n[1]?'<alter>'+n[1]+'</alter>':'')+'<octave>'+n[2]+'</octave></pitch><duration>'+dur+'</duration><voice>1</voice><type>'+type+'</type></note>';
+  while(i<all.length){ xml+='<measure number="'+bar+'">'+(bar===1?'<attributes><divisions>1</divisions><key><fifths>'+fifths+'</fifths></key><time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes><direction placement="above"><direction-type><words>♩ = 80</words></direction-type><sound tempo="80"/></direction>':'');
+    const rest=all.length-i; if(rest===1){ xml+=note(all[i],4,'whole'); i++; }
+    else for(let k=0;k<4;k++){ if(i<all.length) xml+=note(all[i++],1,'quarter'); else xml+='<note><rest/><duration>1</duration><voice>1</voice><type>quarter</type></note>'; }
+    xml+='</measure>'; bar++; }
+  xml=xml.replace(/<\/measure>$/,'<barline location="right"><bar-style>light-heavy</bar-style></barline></measure>');
+  return '<?xml version="1.0" encoding="UTF-8"?><score-partwise version="4.0"><work><work-title>Grebstabel – '+title+'</work-title></work><identification><creator type="composer">Trompet i B♭ – skrevne toner</creator></identification><part-list><score-part id="P1"><part-name>Trompet</part-name></score-part></part-list><part id="P1">'+xml+'</part></score-partwise>'; }
+$('btnGrb').onclick=()=>{ $('grb').hidden=!$('grb').hidden; };
+$('grbType').onchange=()=>{ $('grbKey').disabled=$('grbType').value==='chr'; };
+$('grbGo').onclick=async()=>{ curId=null; if($('fing').value==='off') $('fing').value='num';
+  await loadSong(scaleXml($('grbKey').value,$('grbType').value,$('grbRange').value)); $('tr').value=-2; $('snd').value='tp';
+  $('song').value=''; document.getElementById('score').scrollIntoView({behavior:'smooth'}); };
 $('btnImport').onclick=()=>{ $('imp').hidden=!$('imp').hidden; $('code').value=code(); };
 $('btnMusicXml').onclick=()=>$('file').click();
 // ---- import sources: camera, photos, files, share link, drag & drop, paste
