@@ -32,7 +32,11 @@ input[type=number]{width:64px}
 #pauses .chip.on{background:#dbe8fb;border-color:var(--acc)}
 #pauses .chip input{display:none}
 [hidden]{display:none!important}
-#fskip{position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:40;font-size:18px;padding:14px 26px;border-radius:30px;border:0;background:var(--acc);color:#fff;box-shadow:0 6px 20px #0004;cursor:pointer;white-space:nowrap}
+#fskip,#fstart{position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:40;font-size:18px;padding:14px 26px;border-radius:30px;border:0;background:var(--acc);color:#fff;box-shadow:0 6px 20px #0004;cursor:pointer;white-space:nowrap}
+#fstart{background:#1e8e3e}
+.barbox{position:absolute;pointer-events:none;border-radius:6px;z-index:5}
+.barbox.hov{background:#1f5fc41f;outline:1px solid #1f5fc455}
+.barbox.pick{outline:3px solid #1e8e3e;background:#1e8e3e14}
 #fskip small{opacity:.8;font-size:14px}
 .panel{margin:12px;padding:12px 16px;background:#fff;border:1px solid #e5e0d8;border-radius:12px}
 .panel h2{font-size:17px;margin:4px 0 8px}.small{font-size:14px;color:var(--muted)}
@@ -255,7 +259,8 @@ header.folded #settings{display:none}
 <section id="ed" class="panel" hidden><h2 id="edTitle"></h2><div id="edBody"></div><p><button onclick="document.getElementById('ed').hidden=true">Luk</button></p></section>
 <div id="pauses"></div>
 <div id="score">Indlæser noder…</div>
-<button id="fskip" hidden>⏭︎ Spring pause <small id="fskipT"></small></button>
+<button id="fstart" class="fbtn" hidden></button>
+<button id="fskip" class="fbtn" hidden>⏭︎ Spring pause <small id="fskipT"></small></button>
 <p id="note"><span>Noderne genkendes automatisk (OMR). Ret fejl med ✏️. Sangene gemmes kun på denne enhed. · © 2026 <a href="https://www.linkedin.com/in/henrikjkoch/" style="color:inherit">KOCH Engineering, Henrik J. Koch, Denmark</a> · <a href="index.html#om" style="color:inherit">Om / licenser</a></span><span id="ver" style="opacity:.7"></span></p>
 <script src="osmd.min.js"></script>
 <script>
@@ -497,7 +502,7 @@ function playIcon(on){ const b=document.getElementById('play'); if(b) b.innerHTM
 let pausedAt=null;
 function stop(){ playing=false; timers.forEach(clearTimeout); timers=[]; if(master){master.disconnect(); if(clickBus) clickBus.disconnect(); mkMaster();} playIcon(false); beatsOff(); const fs=document.getElementById('fskip'); if(fs) fs.hidden=true; }
 async function play(startAt,noCount,quick){
-  stop(); ctx(); playing=true; pausedAt=null; playIcon(true);
+  stop(); ctx(); playing=true; pausedAt=null; playIcon(true); showStartBtn(null); boxAt('barPick',null);
   const sc=document.getElementById('snd').value, useS=sc!=='syn';
   if(useS){ pos.textContent='♪…';
     try{ const j=await loadSF(sc); if(!playing) return;
@@ -594,19 +599,29 @@ document.getElementById('play').onclick=()=>{ // start / pause / continue
   if(playing){ const at=Math.max(S.first,curM||+from.value); stop(); pausedAt=at; playIcon(false); pos.textContent='⏸︎ Takt '+at; }
   else if(pausedAt!=null){ const at=pausedAt; play(at,true); }
   else play(); };
-// tap a bar in the score to start there (or jump there while playing)
-document.getElementById('score').addEventListener('click',e=>{ try{
-  const svg=document.querySelector('#score svg'); if(!svg||!osmd) return;
+// tap a bar in the score to start there (or jump there while playing); the bar under the mouse lights up
+function barAt(cx,cy){ const svg=document.querySelector('#score svg'); if(!svg||!osmd) return null;
   const rc=svg.getBoundingClientRect(), vb=svg.viewBox.baseVal, sc=(vb&&vb.width?vb.width:rc.width)/rc.width;
-  const px=(e.clientX-rc.left)*sc, py=(e.clientY-rc.top)*sc, z=10;
-  let hit=null;
+  const px=(cx-rc.left)*sc, py=(cy-rc.top)*sc, z=10;
   for(const row of osmd.GraphicSheet.MeasureList){ const gm=row[0]; if(!gm) continue; const ps=gm.PositionAndShape;
     const x=ps.AbsolutePosition.x*z, y=(ps.AbsolutePosition.y-3)*z, w=ps.Size.width*z, h=10*z;
-    if(px>=x&&px<=x+w&&py>=y&&py<=y+h){ hit=gm.MeasureNumber; break; } }
-  if(hit==null||!M(hit)) return;
+    if(px>=x&&px<=x+w&&py>=y&&py<=y+h) return {num:gm.MeasureNumber, left:rc.left+scrollX+x/sc, top:rc.top+scrollY+y/sc, width:w/sc, height:h/sc}; }
+  return null; }
+function boxAt(id,b,cls){ let e=document.getElementById(id); if(!b){ if(e) e.hidden=true; return; }
+  if(!e){ e=document.createElement('div'); e.id=id; e.className=cls; document.body.appendChild(e); }
+  Object.assign(e.style,{left:b.left+'px',top:b.top+'px',width:b.width+'px',height:b.height+'px'}); e.hidden=false; }
+document.getElementById('score').addEventListener('mousemove',e=>{ if(Date.now()-touchT<1500) return; const b=barAt(e.clientX,e.clientY); boxAt('barHover',b&&M(b.num)?b:null,'barbox hov'); });
+document.getElementById('score').addEventListener('mouseleave',()=>boxAt('barHover',null));
+let touchT=0; document.getElementById('score').addEventListener('touchstart',()=>{ touchT=Date.now(); boxAt('barHover',null); },{passive:true});
+addEventListener('resize',()=>{ boxAt('barHover',null); boxAt('barPick',null); });
+function showStartBtn(n){ const f=document.getElementById('fstart'); if(n==null){ f.hidden=true; return; } f.textContent='▶ Spil fra takt '+n; f.hidden=false; }
+document.getElementById('fstart').onclick=()=>{ showStartBtn(null); boxAt('barPick',null); play(Math.max(S.first,+from.value)); };
+document.getElementById('score').addEventListener('click',e=>{ try{
+  const b=barAt(e.clientX,e.clientY); if(!b||!M(b.num)) return; const hit=b.num;
   if(typeof editMode!=='undefined'&&editMode){ openEditor(hit); return; }
   if(playing&&runAt(hit)&&runAt(hit)===runAt(curM)){ nextEntry(); return; }
-  if(playing) play(hit,true); else { from.value=hit; pos.textContent='Fra takt '+hit; cursorTo(M(hit).start); }
+  if(playing){ play(hit,true); return; }
+  from.value=hit; pos.textContent='Fra takt '+hit; cursorTo(M(hit).start); boxAt('barPick',b,'barbox pick'); showStartBtn(hit);
  }catch(err){} });
 // settings that change the sound or timing take effect at once: restart from the current bar
 for(const id of ['snd','tr','swing','click','cues','blink']) document.getElementById(id).addEventListener('change',()=>{ if(playing) play(Math.max(S.first,curM),true); });
