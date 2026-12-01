@@ -586,7 +586,18 @@ function markNext(){ const r=runAt(curM); const btn=document.getElementById('nex
   btn.disabled=!(r&&jumpTarget(r)>curM&&jumpTarget(r)<=S.last); btn.style.opacity=btn.disabled?0.45:1;
   // floating button while a rest is being counted, so you don't have to reach for the toolbar
   const f=document.getElementById('fskip'); f.hidden=!(playing&&!btn.disabled);
-  if(!f.hidden) document.getElementById('fskipT').textContent='→ takt '+jumpTarget(r); }
+  if(!f.hidden){ document.getElementById('fskipT').textContent='→ takt '+jumpTarget(r); placeUnder(f,curM); } }
+// put a floating button just below the bar being played (short finger/mouse travel); bottom of the screen if that bar isn't visible
+function barRect(num){ const svg=document.querySelector('#score svg'); if(!svg||!osmd) return null;
+  const rc=svg.getBoundingClientRect(), vb=svg.viewBox.baseVal, sc=(vb&&vb.width?vb.width:rc.width)/rc.width, L=osmd.GraphicSheet.MeasureList;
+  let gm=null; for(const row of L){ const g=row[0]; if(g&&g.MeasureNumber<=num&&(!gm||g.MeasureNumber>gm.MeasureNumber)) gm=g; } // a multi-bar rest is drawn at its first bar
+  if(!gm) return null; const ps=gm.PositionAndShape, z=10;
+  return {left:rc.left+ps.AbsolutePosition.x*z/sc, top:rc.top+(ps.AbsolutePosition.y-3)*z/sc, width:ps.Size.width*z/sc, height:10*z/sc}; }
+function placeUnder(f,num){ const r=barRect(num), hh=(document.querySelector('header')||{}).offsetHeight||0;
+  if(!r||r.top<hh||r.top+r.height+70>innerHeight){ f.style.cssText=''; return; }  // CSS default: fixed at the bottom
+  const x=Math.min(Math.max(r.left+r.width/2,110),innerWidth-110);
+  f.style.cssText='position:fixed;bottom:auto;top:'+Math.round(r.top+r.height+4)+'px;left:'+Math.round(x)+'px;transform:translateX(-50%);font-size:15px;padding:8px 16px;opacity:.93'; }
+addEventListener('scroll',()=>{ const f=document.getElementById('fskip'); if(f&&!f.hidden) placeUnder(f,curM); },{passive:true});
 document.getElementById('fskip').onclick=()=>{ document.getElementById('fskip').hidden=true; nextEntry(); };
 function nextEntry(){ const r=runAt(curM); if(playing&&r&&jumpTarget(r)>curM){ play(jumpTarget(r),true,true); return; } const has=S.busy; const start=Math.max(curM,+from.value-1);
   for(let k=start+1;k<=S.last;k++){ if(has.has(k) && !has.has(k-1)){ const fromM=Math.max(S.first,k-1);
