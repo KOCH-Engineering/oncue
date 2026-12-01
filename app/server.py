@@ -614,4 +614,217 @@ def lib_delete(sid: str, x_admin_code: str | None = Header(None)):
     return {"ok": True}
 
 
+# ---------------------------------------------------------------- user profiles
+# Each member has a profile on the server: name, instrument, part and their own songs. A personal
+# 6-character code identifies them on any device (no passwords – many members aren't IT people).
+# The admin can see and edit every profile and copy songs to a member.
+USERS_DIR = os.environ.get("USERS_DIR", "/data/users")
+os.makedirs(USERS_DIR, exist_ok=True)
+users_lock = threading.Lock()
+_UC = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"   # no 0/O, 1/I – easy to read aloud
+
+
+def _ucode(c: str | None) -> str:
+    return re.sub(r"[^A-Z0-9]", "", (c or "").upper())[:8]
+
+
+def _udir(code: str) -> str:
+    return os.path.join(USERS_DIR, _ucode(code))
+
+
+def _uload(code: str) -> dict:
+    try:
+        with open(os.path.join(_udir(code), "user.json"), encoding="utf-8") as f:
+            return json.load(f)
+    except (FileNotFoundError, ValueError):
+        raise HTTPException(404, "Ukendt brugerkode")
+
+
+def _usave(u: dict):
+    os.makedirs(os.path.join(_udir(u["code"]), "songs"), exist_ok=True)
+    u["updated"] = time.time()
+    with users_lock, open(os.path.join(_udir(u["code"]), "user.json"), "w", encoding="utf-8") as f:
+        json.dump(u, f, ensure_ascii=False)
+
+
+def _usongs(code: str) -> list:
+    d = os.path.join(_udir(code), "songs"); out = []
+    if os.path.isdir(d):
+        for fn in sorted(os.listdir(d)):
+            try:
+                with open(os.path.join(d, fn), encoding="utf-8") as f:
+                    x = json.load(f)
+                out.append({k: x.get(k) for k in ("id", "title", "instr", "voice", "updated", "src")})
+            except (OSError, ValueError):
+                pass
+    return sorted(out, key=lambda x: (x.get("title") or "").lower())
+
+
+def _usong_path(code: str, sid: str) -> str:
+    return os.path.join(_udir(code), "songs", re.sub(r"[^a-z0-9]", "", sid.lower())[:40] + ".json")
+
+
+def _usong_put(code: str, song: dict, src: str = "") -> dict:
+    if not isinstance(song.get("xml"), str) or len(song["xml"]) > 5_000_000:
+        raise HTTPException(400, "Ingen eller for stor sang")
+    rec = {k: song.get(k) for k in ("title", "instr", "voice", "xml", "settings")}
+    rec.update(id=re.sub(r"[^a-z0-9]", "", (song.get("id") or ("u" + uuid.uuid4().hex[:12])).lower())[:40],
+               updated=time.time(), src=src or song.get("src") or "")
+    os.makedirs(os.path.join(_udir(code), "songs"), exist_ok=True)
+    with users_lock, open(_usong_path(code, rec["id"]), "w", encoding="utf-8") as f:
+        json.dump(rec, f, ensure_ascii=False)
+    return {"id": rec["id"], "updated": rec["updated"]}
+
+
+PROFILE_FIELDS = ("first", "last", "email", "phone", "instr", "voice", "note")
+
+
+def _uprofile(body: dict) -> dict:
+    p = {k: str(body.get(k) or "").strip()[:120] for k in PROFILE_FIELDS if k in body}
+    if "first" in p or "last" in p:  # display name = first + last
+        p["name"] = (p.get("first", "") + " " + p.get("last", "")).strip()
+    elif body.get("name"):
+        p["name"] = str(body["name"]).strip()[:120]
+    return p
+
+
+@app.post("/api/users")
+def user_create(body: dict = Body(...), x_access_code: str | None = Header(None)):
+    """A member creates their own profile (needs the orchestra code). Returns their personal code."""
+    check_code(x_access_code)
+    p = _uprofile(body)
+    if not p.get("name"):
+        raise HTTPException(400, "Skriv dit fornavn")
+    for _ in range(50):
+        code = "".join(secrets.choice(_UC) for _ in range(6))
+        if not os.path.exists(_udir(code)):
+            break
+    u = dict(p, code=code, created=time.time()); _usave(u)
+    return u
+
+
+@app.get("/api/me")
+def me_get(x_user_code: str | None = Header(None)):
+    u = _uload(x_user_code or "")
+    return dict(u, songs=_usongs(u["code"]))
+
+
+@app.put("/api/me")
+def me_put(body: dict = Body(...), x_user_code: str | None = Header(None)):
+    u = _uload(x_user_code or ""); u.update(_uprofile(body)); _usave(u)
+    return u
+
+
+@app.get("/api/me/songs/{sid}")
+def me_song(sid: str, x_user_code: str | None = Header(None)):
+    u = _uload(x_user_code or "")
+    try:
+        with open(_usong_path(u["code"], sid), encoding="utf-8") as f:
+            return json.load(f)
+    except FileNotFoundError:
+        raise HTTPException(404, "Sangen findes ikke")
+
+
+@app.post("/api/me/songs")
+def me_song_put(song: dict = Body(...), x_user_code: str | None = Header(None)):
+    """Back up a song the member made (e.g. from OMR) to their profile, so the admin can see and share it."""
+    u = _uload(x_user_code or "")
+    return _usong_put(u["code"], song, "egen")
+
+
+@app.delete("/api/me/songs/{sid}")
+def me_song_del(sid: str, x_user_code: str | None = Header(None)):
+    u = _uload(x_user_code or "")
+    try:
+        os.remove(_usong_path(u["code"], sid))
+    except FileNotFoundError:
+        pass
+    return {"ok": True}
+
+
+# ---- admin
+@app.get("/api/admin/users")
+def adm_users(x_admin_code: str | None = Header(None)):
+    _check_admin(x_admin_code); out = []
+    for c in sorted(os.listdir(USERS_DIR)):
+        try:
+            u = _uload(c); u["nsongs"] = len(_usongs(c)); out.append(u)
+        except HTTPException:
+            pass
+    return sorted(out, key=lambda u: (u.get("instr") or "", u.get("voice") or "", (u.get("name") or "").lower()))
+
+
+@app.get("/api/admin/users/{code}")
+def adm_user(code: str, x_admin_code: str | None = Header(None)):
+    _check_admin(x_admin_code); u = _uload(code)
+    return dict(u, songs=_usongs(u["code"]))
+
+
+@app.post("/api/admin/users")
+def adm_user_create(body: dict = Body(...), x_admin_code: str | None = Header(None)):
+    """The admin creates a profile on behalf of a member."""
+    _check_admin(x_admin_code)
+    return user_create(body, x_access_code=ACCESS_CODE)
+
+
+@app.put("/api/admin/users/{code}")
+def adm_user_put(code: str, body: dict = Body(...), x_admin_code: str | None = Header(None)):
+    _check_admin(x_admin_code); u = _uload(code)
+    u.update(_uprofile(body)); _usave(u)
+    return u
+
+
+@app.delete("/api/admin/users/{code}")
+def adm_user_del(code: str, x_admin_code: str | None = Header(None)):
+    _check_admin(x_admin_code); _uload(code)
+    shutil.rmtree(_udir(code), ignore_errors=True)
+    return {"ok": True}
+
+
+@app.get("/api/admin/users/{code}/songs/{sid}")
+def adm_song_get(code: str, sid: str, x_admin_code: str | None = Header(None)):
+    _check_admin(x_admin_code)
+    try:
+        with open(_usong_path(code, sid), encoding="utf-8") as f:
+            return json.load(f)
+    except FileNotFoundError:
+        raise HTTPException(404, "Sangen findes ikke")
+
+
+@app.post("/api/admin/users/{code}/songs")
+def adm_song_add(code: str, body: dict = Body(...), x_admin_code: str | None = Header(None)):
+    """Give a member a song: copy from the orchestra library (lib), from another member (from + sid), or a MusicXML (xml)."""
+    _check_admin(x_admin_code); _uload(code)
+    if body.get("lib"):
+        try:
+            with open(_lib_path(body["lib"]), encoding="utf-8") as f:
+                song = json.load(f)
+        except FileNotFoundError:
+            raise HTTPException(404, "Sangen findes ikke i lageret")
+        song["id"] = "l" + song["id"]; src = "lager"
+    elif body.get("from") and body.get("sid"):
+        try:
+            with open(_usong_path(body["from"], body["sid"]), encoding="utf-8") as f:
+                song = json.load(f)
+        except FileNotFoundError:
+            raise HTTPException(404, "Sangen findes ikke hos den anden bruger")
+        song["id"] = None; src = "kopi fra " + _uload(body["from"]).get("name", "")
+    else:
+        song = {k: body.get(k) for k in ("title", "instr", "voice", "xml")}; src = "admin"
+    for k in ("title", "instr", "voice"):   # admin may override the labels
+        if body.get("set_" + k):
+            song[k] = body["set_" + k]
+    return _usong_put(code, song, src)
+
+
+@app.delete("/api/admin/users/{code}/songs/{sid}")
+def adm_song_del(code: str, sid: str, x_admin_code: str | None = Header(None)):
+    _check_admin(x_admin_code)
+    try:
+        os.remove(_usong_path(code, sid))
+    except FileNotFoundError:
+        raise HTTPException(404, "Sangen findes ikke")
+    return {"ok": True}
+
+
 app.mount("/", StaticFiles(directory=STATIC, html=True), name="static")
