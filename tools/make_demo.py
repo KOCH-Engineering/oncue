@@ -96,7 +96,7 @@ def bar(tokens,**kw):
     return m
 # ---------------- the arrangement (written pitch, G major = concert F) ----------------
 bar(['D4:8','D4:8'],attrs={'div':1,'key':1,'time':'4/4','clef':1},implicit=True,
-    dirs=[dict(words='Allegro – “Dashing through the snow”',tempo=138),dict(dyn='mf')])
+    dirs=[dict(words='Allegro',tempo=138),dict(dyn='mf')])
 V=[['D4:q','B4:q','A4:q','G4:q'],['D4:h.','D4:8','D4:8'],['D4:q','B4:q','A4:q','G4:q'],['E4:w'],
    ['E4:q','C5:q','B4:q','A4:q'],['F#4:w'],['D5:q','D5:q','C5:q','A4:q'],['B4:h','r:q','D4:8','D4:8'],
    ['D4:q','B4:q','A4:q','G4:q'],['D4:h.','D4:8','D4:8'],['D4:q','B4:q','A4:q','G4:q'],['E4:h.','E4:q'],
@@ -117,10 +117,15 @@ S=[['B4:8','B4:8','B4:q','B4:8','B4:8','B4:q'],['B4:8','D5:8','G4:8','A4:8','B4:
 for i,t in enumerate(S): bar(t,dirs=[dict(words='Easy Swing',tempo=None),dict(dyn='mp')] if i==0 else [])
 W=[['C#5:q','C#5:q','C#5:q'],['C#5:h.'],['C#5:q','E5:q','A4:q'],['B4:q','C#5:h'],
    ['D5:q','D5:q','D5:q'],['D5:q','C#5:q','C#5:q'],['E5:q','E5:q','D5:q'],['B4:h.']]
-for i,t in enumerate(W): bar(t,attrs={'key':3,'time':'3/4'} if i==0 else None,dirs=[dict(reh='E',words='Light Waltz'),dict(dyn='mp')] if i==0 else [])
+for i,t in enumerate(W): bar(t,attrs={'key':3,'time':'3/4'} if i==0 else None,dirs=[dict(words='Light Waltz'),dict(dyn='mp')] if i==0 else [])
 F=[['C#5:q>','C#5:q','C#5:h'],['C#5:q','C#5:q','C#5:h'],['C#5:q','E5:q','A4:q.','B4:8'],['C#5:w'],
    ['D5:q','D5:q','D5:q','D5:q'],['D5:q','C#5:q','C#5:q','t:C#5,D5,C#5'],['E5:q','E5:q','D5:q','B4:q'],['A4:w!>']]
-for i,t in enumerate(F): bar(t,attrs={'time':'4/4'} if i==0 else None,dirs=[dict(reh='F',words='Brightly – Finale'),dict(dyn='ff')] if i==0 else [])
+for i,t in enumerate(F): bar(t,attrs={'time':'4/4'} if i==0 else None,dirs=[dict(words='Brightly – Finale'),dict(dyn='ff')] if i==0 else [])
 last=part.findall('measure')[-1]; bl=ET.SubElement(last,'barline',location='right'); ET.SubElement(bl,'bar-style').text='light-heavy'
+for m in part.findall('measure'):  # words next to a rehearsal box start at beat 2, so they don't overlap it
+    if m.find('direction/direction-type/rehearsal') is None: continue
+    for d in [d for d in m.findall('direction') if d.find('direction-type/words') is not None]:
+        notes=m.findall('note')
+        if len(notes)>1: m.remove(d); m.insert(list(m).index(notes[1]),d)
 ET.ElementTree(score).write('/home/claude/demo/demo.musicxml',encoding='UTF-8',xml_declaration=True)
 print('measures',len(part.findall('measure')))

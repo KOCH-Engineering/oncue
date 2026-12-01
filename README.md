@@ -131,4 +131,4 @@ OnCue læser kun filen og skriver aldrig noget tilbage til Box. OMR-serveren sle
 ## Tredjepart
 - [homr](https://github.com/liebharc/homr) – optisk nodegenkendelse
 - [OpenSheetMusicDisplay](https://opensheetmusicdisplay.org/) – nodevisning
-- Trompetlyde fra MusyngKite General MIDI-soundfont via [midi-js-soundfonts](https://github.com/gleitz/midi-js-soundfonts)
+- Instrumentlyde (trompet, fløjte, klarinet, altsax, tenorsax, horn, basun) fra MusyngKite General MIDI-soundfont via [midi-js-soundfonts](https://github.com/gleitz/midi-js-soundfonts)
