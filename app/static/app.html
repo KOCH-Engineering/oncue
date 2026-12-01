@@ -33,6 +33,7 @@ input[type=number]{width:64px}
 #pauses .chip input{display:none}
 .panel{margin:12px;padding:12px 16px;background:#fff;border:1px solid #e5e0d8;border-radius:12px}
 .panel h2{font-size:17px;margin:4px 0 8px}.small{font-size:14px;color:var(--muted)}
+.ednotes{display:flex;flex-wrap:wrap;gap:4px}.ednotes button{min-width:44px}
 .srcs{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:10px 0}
 .srcbtn{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;padding:12px 8px;border:1px solid #cfd8ea;border-radius:12px;background:#f3f7ff;cursor:pointer;font-size:26px;text-align:center}
 .srcbtn b{font-size:15px}.srcbtn span{font-size:12px;color:var(--muted)}
@@ -732,7 +733,7 @@ function fitRest(d,m){ // a bar that holds only a whole-bar rest: make the rest 
   const [b,t]=timeAt(d,+m.getAttribute('number')); const notes=[...m.querySelectorAll('note')];
   if(notes.length&&notes.every(n=>n.querySelector('rest'))){ notes.forEach(n=>n.remove()); const e=emptyBar(d,b,t); m.append(...e.children); } }
 async function commit(d,msg){ renumber(d); const x=new XMLSerializer().serializeToString(d);
-  await loadSong(x); applySettings(LIB.find(z=>z.id===curId)); await saveCur(x); showSuspects(); if(msg) pos.textContent=msg; $('ed').hidden=true; }
+  await loadSong(x); { const cs=LIB.find(z=>z.id===curId); if(cs) applySettings(cs); } await saveCur(x); showSuspects(); if(msg) pos.textContent=msg; $('ed').hidden=true; }
 function mrInfo(d,num){ const m=xm(d,num); const mr=m&&m.querySelector('multiple-rest'); return mr?+mr.textContent:0; }
 function openEditor(num){
   const d=xdoc(), m=xm(d,num); if(!m) return; const [b,t]=timeAt(d,num), mr=mrInfo(d,num);
@@ -768,7 +769,40 @@ function openEditor(num){
   r3.querySelector('#edDel').onclick=()=>{ const d2=xdoc(), m2=xm(d2,num); const nx=m2.nextElementSibling;
     const a=[...m2.children].filter(c=>c.tagName==='attributes'); if(nx) a.forEach(x=>{ if(!nx.querySelector('time')||!x.querySelector('time')) nx.prepend(x); });
     m2.remove(); commit(d2,'Takt '+num+' slettet'); };
+  noteEditor(row,num);
   $('ed').hidden=false; }
+// ---- per-note pitch editing: step up/down on the staff, or set ♯ ♭ ♮
+let edSel=0;
+function keyAt(d,num){ let f=0; for(const m of d.querySelectorAll('part > measure')){ const k=m.querySelector('key fifths'); if(k) f=+k.textContent; if(+m.getAttribute('number')===num) break; } return f; }
+function keyAlt(step,f){ const SH='FCGDAEB'; return f>0?(SH.indexOf(step)<f?1:0):f<0?('BEADGCF'.indexOf(step)<-f?-1:0):0; }
+function noteName(p){ const st=p.querySelector('step').textContent, al=+(p.querySelector('alter')?.textContent||0);
+  return (st==='B'&&al===-1?'B♭':st==='B'?'H':st+(al>0?'♯':al<0?'♭':''))+p.querySelector('octave').textContent; }
+function noteEditor(row,num){
+  const d=xdoc(), m=xm(d,num); const ns=[...m.querySelectorAll('note')].filter(n=>n.querySelector('pitch'));
+  if(!ns.length) return; if(edSel>=ns.length) edSel=0;
+  const r=row('Noder i takten','<span id="edNotes" class="ednotes"></span>');
+  const chips=r.querySelector('#edNotes');
+  ns.forEach((n,i)=>{ const b=document.createElement('button'); b.textContent=noteName(n.querySelector('pitch')); if(i===edSel) b.className='primary';
+    b.onclick=()=>{ edSel=i; openEditor(num); }; chips.appendChild(b); });
+  const r2=row('Valgt node','<button id="edUp" title="Et trin op på nodesystemet">▲ op</button><button id="edDn" title="Et trin ned på nodesystemet">▼ ned</button><button id="edSh">♯</button><button id="edFl">♭</button><button id="edNa">♮</button><button id="edKey" title="Som fortegnet foreskriver">Som fortegnet</button>');
+  const change=(fn,msg)=>{ const d2=xdoc(), m2=xm(d2,num), n2=[...m2.querySelectorAll('note')].filter(n=>n.querySelector('pitch'))[edSel]; if(!n2) return;
+    const targets=[n2]; let cur=n2; // also move notes tied to it
+    while(cur.querySelector('tie[type=start]')){ let nx=cur.nextElementSibling, mm=cur.closest('measure'); while(true){ while(nx&&nx.tagName!=='note') nx=nx.nextElementSibling; if(nx) break; mm=mm.nextElementSibling; if(!mm) break; nx=mm.firstElementChild; }
+      if(!nx||!nx.querySelector('tie[type=stop]')) break; targets.push(nx); cur=nx; }
+    const f=keyAt(d2,num);
+    for(const n of targets){ const p=n.querySelector('pitch'); fn(p,f,n,d2); }
+    const nm=noteName(n2.querySelector('pitch')); commit(d2,msg+' → '+nm).then(()=>openEditor(num)); };
+  const setAlter=(p,al,d2)=>{ let a=p.querySelector('alter'); if(al===0){ if(a) a.remove(); } else { if(!a){ a=d2.createElement('alter'); p.querySelector('step').after(a); } a.textContent=al; } };
+  const setAcc=(n,txt,d2)=>{ let a=n.querySelector('accidental'); if(!txt){ if(a) a.remove(); return; } if(!a){ a=d2.createElement('accidental'); const t=n.querySelector('type'); (n.querySelector('dot')||t||n.querySelector('duration')).after(a); } a.textContent=txt; };
+  const stepMove=dir=>(p,f,n,d2)=>{ const L='CDEFGAB'; let i=L.indexOf(p.querySelector('step').textContent)+dir, o=+p.querySelector('octave').textContent;
+    if(i>6){ i=0; o++; } if(i<0){ i=6; o--; } p.querySelector('step').textContent=L[i]; p.querySelector('octave').textContent=o; setAlter(p,keyAlt(L[i],f),d2); setAcc(n,null,d2); };
+  const acc=(al,txt)=>(p,f,n,d2)=>{ setAlter(p,al,d2); setAcc(n,keyAlt(p.querySelector('step').textContent,f)===al?null:txt,d2); };
+  r2.querySelector('#edUp').onclick=()=>change(stepMove(1),'Node flyttet op');
+  r2.querySelector('#edDn').onclick=()=>change(stepMove(-1),'Node flyttet ned');
+  r2.querySelector('#edSh').onclick=()=>change(acc(1,'sharp'),'♯ sat');
+  r2.querySelector('#edFl').onclick=()=>change(acc(-1,'flat'),'♭ sat');
+  r2.querySelector('#edNa').onclick=()=>change(acc(0,'natural'),'♮ sat');
+  r2.querySelector('#edKey').onclick=()=>change((p,f,n,d2)=>{ setAlter(p,keyAlt(p.querySelector('step').textContent,f),d2); setAcc(n,null,d2); },'Fortegn som fortegnet'); }
 // song details
 $('btnInfo').onclick=()=>{ const s=LIB.find(x=>x.id===curId); if(!s) return;
   $('infTitle').value=s.title||''; $('infInstr').value=instrOf(s); $('infVoice').value=voiceOf(s)||'—'; $('shareMakeSt').textContent=''; $('inf').hidden=!$('inf').hidden; };
