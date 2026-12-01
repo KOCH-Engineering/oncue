@@ -20,6 +20,13 @@ input[type=number]{width:64px}
 #pbar[hidden]{display:block!important;visibility:hidden}
 #pfill{position:absolute;inset:0 auto 0 0;width:0;background:var(--acc)}
 #ptxt{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-weight:600;font-size:13px;color:#1d1d1f;white-space:nowrap}
+.libins{margin:8px 0;border:1px solid #e5e0d8;border-radius:10px;padding:6px 10px;background:#fff}
+.libins>summary{font-weight:700;cursor:pointer;padding:4px 0}
+.libv{margin:6px 0 6px 10px}
+.libv b{font-size:14px;color:var(--muted)}
+.librow{display:flex;align-items:center;gap:8px;padding:4px 0;flex-wrap:wrap}
+.librow span{flex:1 1 180px}
+.librow button{padding:5px 10px;font-size:14px}
 #pauses{margin:10px 12px 0;display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:14px}
 #pauses .chip{display:flex;align-items:center;gap:6px;padding:6px 10px;border:1px solid #d6cfc4;border-radius:20px;background:#fff;cursor:pointer;user-select:none}
 #pauses .chip.on{background:#dbe8fb;border-color:var(--acc)}
@@ -71,6 +78,7 @@ header.folded #settings{display:none}
   <label>Min stemme <select id="meVoice"></select></label>
   <label><input type="checkbox" id="meOnly"> Vis kun mit instrument</label>
   <label>Sang <select id="song"></select></label>
+  <button id="btnLib">📚 Orkestrets lager</button>
   <button id="btnImport">📷 Ny sang</button>
   <button id="btnEdit">✏️ Ret</button>
   <button id="btnInfo">ⓘ</button>
@@ -110,6 +118,18 @@ header.folded #settings{display:none}
   <h2 style="margin-top:18px">Hent en delt sang</h2>
   <div class="grid"><label class="blk">Delingskode <input id="shareGet" autocomplete="off" autocapitalize="characters" placeholder="f.eks. K7Q2MX"></label></div>
   <p><button id="shareGetGo">Hent sang</button> <span id="shareGetSt" class="small"></span></p>
+</section>
+<section id="libp" class="panel" hidden>
+  <h2>📚 Orkestrets lager</h2>
+  <p class="small">Fælles noder sorteret efter instrument og stemme. Hent din egen stemme med ét tryk – nye og opdaterede sange kommer med automatisk.</p>
+  <div class="grid"><label class="blk">Orkesterkode <input id="libCode" autocomplete="off"></label></div>
+  <p><button id="libSync" class="primary">🔄 Hent min stemme</button> <button id="libRefresh">Vis lageret</button> <span id="libSt" class="small"></span></p>
+  <div id="libTree"></div>
+  <details style="margin-top:12px"><summary class="small">Admin: læg sange i lageret</summary>
+    <div class="grid"><label class="blk">Admin-kode <input id="libAdmin" type="password" autocomplete="off"></label></div>
+    <p><button id="libPut">Læg den åbne sang i lageret</button> <span id="libPutSt" class="small"></span></p>
+    <p class="small">Sangen lægges under dens instrument og stemme (ret dem under ⓘ først). Er den allerede i lageret, bliver den opdateret hos alle ved næste hentning.</p>
+  </details>
 </section>
 <section id="inf" class="panel" hidden>
   <div class="grid"><label class="blk">Titel <input id="infTitle"></label><label class="blk">Instrument <select id="infInstr"></select></label><label class="blk">Stemme <select id="infVoice"></select></label></div>
@@ -628,6 +648,60 @@ $('infSave').onclick=async()=>{ const s=LIB.find(x=>x.id===curId); if(!s) return
 $('infDel').onclick=async()=>{ const s=LIB.find(x=>x.id===curId); if(!s) return; $('infDel').textContent==='Slet sangen'?($('infDel').textContent='Tryk igen for at slette'):(await DB.del(s.id), await refreshLib(), await openSong(''), $('inf').hidden=true, $('infDel').textContent='Slet sangen'); };
 $('infExport').onclick=()=>{ const s=LIB.find(x=>x.id===curId); if(!s) return; const a=document.createElement('a');
   a.href=URL.createObjectURL(new Blob([s.xml],{type:'application/vnd.recordare.musicxml+xml'})); a.download=songLabel(s).replace(/[^\wæøåÆØÅ -]+/g,'')+'.musicxml'; a.click(); };
+
+// ================= orchestra library (shared on the server) =================
+const libCodeVal=()=>{ const v=$('libCode').value.trim()||code(); try{ localStorage.setItem('na_code',v); }catch(e){} return v; };
+async function libFetch(path,opt={}){ const r=await fetch('api/library'+path,{...opt,headers:{...(opt.headers||{}),'X-Access-Code':libCodeVal()}});
+  const j=await r.json().catch(()=>({})); if(!r.ok) throw new Error(j.detail||r.statusText); return j; }
+function localByLib(id){ return LIB.find(s=>s.lib===id); }
+async function libDownload(item){ const j=await libFetch('/'+encodeURIComponent(item.id)); const old=localByLib(item.id);
+  const s=old||{id:'s'+Date.now()+Math.random().toString(36).slice(2,5),created:Date.now(),settings:j.settings||{}};
+  Object.assign(s,{title:j.title,instr:j.instr,voice:j.voice||'',part:(j.voice?j.voice+' ':'')+j.instr,xml:j.xml,lib:j.id,libUpdated:j.updated});
+  if(!old&&j.settings) s.settings=j.settings; await DB.put(s); return s; }
+async function libSyncMine(silent){ const me=ME.get(); const st=$('libSt');
+  if(!me.instr){ if(!silent) st.textContent='Vælg først Mit instrument og Min stemme under ⚙️.'; return; }
+  try{ if(!silent) st.textContent='Henter…'; const all=await libFetch('');
+    const mine=all.filter(x=>x.instr===me.instr&&(!me.voice||(x.voice||'')===me.voice)); let n=0;
+    for(const it of mine){ const old=localByLib(it.id); if(!old||(old.libUpdated||0)<it.updated){ await libDownload(it); n++; } }
+    await refreshLib(curId); if(!silent||n) st.textContent=n?('✅ '+n+' ny'+(n>1?'e':'')+'/opdateret fra lageret'):'Du har allerede alle dine stemmer.';
+    if(silent&&n){ pos.textContent=n+' ny i biblioteket'; } }
+  catch(e){ if(!silent) st.textContent='⚠️ '+e.message; } }
+async function libShow(){ const st=$('libSt'), box=$('libTree'); st.textContent='Henter lageret…';
+  try{ const all=await libFetch(''); st.textContent=all.length?all.length+' sange i lageret':'Lageret er tomt.'; box.innerHTML='';
+    const order=INSTR.map(x=>x[0]), me=ME.get(), by={};
+    for(const it of all){ ((by[it.instr]=by[it.instr]||{})[it.voice||'']=by[it.instr][it.voice||'']||[]).push(it); }
+    for(const ins of Object.keys(by).sort((a,b)=>(a===me.instr?-1:order.indexOf(a))-(b===me.instr?-1:order.indexOf(b)))){
+      const d=document.createElement('details'); d.className='libins'; d.open=ins===me.instr;
+      const sm=document.createElement('summary'); sm.textContent=ins; d.appendChild(sm);
+      for(const v of Object.keys(by[ins]).sort()){ const g=document.createElement('div'); g.className='libv';
+        const h=document.createElement('b'); h.textContent=v?v+' stemme':'Uden stemme'; g.appendChild(h);
+        for(const it of by[ins][v].sort((a,b)=>(a.title||'').localeCompare(b.title||'','da'))){
+          const row=document.createElement('div'); row.className='librow'; const t=document.createElement('span'); t.textContent=it.title||'Uden titel';
+          const old=localByLib(it.id), b=document.createElement('button');
+          b.textContent=!old?'Hent':((old.libUpdated||0)<it.updated?'⟳ Opdatér':'✓ Hentet'); b.disabled=!!old&&(old.libUpdated||0)>=it.updated;
+          b.onclick=async()=>{ b.disabled=true; b.textContent='…'; try{ const s=await libDownload(it); await refreshLib(s.id); b.textContent='✓ Hentet'; }catch(e){ b.textContent='⚠️'; b.title=e.message; b.disabled=false; } };
+          row.append(t,b);
+          if($('libAdmin').value.trim()){ const x=document.createElement('button'); x.textContent='Fjern fra lageret';
+            x.onclick=async()=>{ if(x.textContent!=='Bekræft fjern'){ x.textContent='Bekræft fjern'; return; }
+              try{ const r=await fetch('api/library/'+encodeURIComponent(it.id),{method:'DELETE',headers:{'X-Admin-Code':$('libAdmin').value.trim()}}); const j=await r.json(); if(!r.ok) throw new Error(j.detail); libShow(); }catch(e){ x.textContent='⚠️ '+e.message; } };
+            row.appendChild(x); }
+          g.appendChild(row); }
+        d.appendChild(g); }
+      box.appendChild(d); } }
+  catch(e){ st.textContent='⚠️ '+e.message; } }
+$('btnLib').onclick=()=>{ const p=$('libp'); p.hidden=!p.hidden; if(!p.hidden){ $('libCode').value=code(); libShow(); } };
+$('libSync').onclick=()=>libSyncMine(false);
+$('libRefresh').onclick=()=>libShow();
+$('libPut').onclick=async()=>{ const s=LIB.find(x=>x.id===curId), st=$('libPutSt'); if(!s){ st.textContent='Åbn en sang fra dit bibliotek først.'; return; }
+  st.textContent='…';
+  try{ const r=await fetch('api/library',{method:'POST',headers:{'Content-Type':'application/json','X-Admin-Code':$('libAdmin').value.trim()},
+      body:JSON.stringify({id:s.lib||undefined,title:s.title,instr:instrOf(s),voice:voiceOf(s),xml:s.xml,settings:s.settings||{}})});
+    const j=await r.json(); if(!r.ok) throw new Error(j.detail||r.statusText);
+    s.lib=j.id; s.libUpdated=j.updated; await DB.put(s); st.textContent='✅ '+songLabel(s)+' ligger i lageret'; libShow(); }
+  catch(e){ st.textContent='⚠️ '+e.message; } };
+// quietly fetch new/updated songs for my part when the app opens
+setTimeout(()=>{ if(code()&&ME.get().instr) libSyncMine(true); },2500);
+
 // admin: share a song with another user through a short-lived code
 $('shareMake').onclick=async()=>{ const s=LIB.find(x=>x.id===curId); if(!s) return; const st=$('shareMakeSt'); st.textContent='…';
   try{ const r=await fetch('api/share',{method:'POST',headers:{'Content-Type':'application/json','X-Admin-Code':$('adminCode').value.trim()},

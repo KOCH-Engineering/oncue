@@ -72,6 +72,21 @@ Med HTTPS virker appen også offline og kan bruges hjemmefra af hele orkestret.
 ### Biblioteket
 Sangene er grupperet efter instrument (Trompet, Altsax, Fløjte …), og under hvert instrument står titel og stemme (1., 2., 3. …). Instrument og stemme kan rettes under **ⓘ**.
 
+### Orkestrets lager
+Et fælles lager på serveren med noder sorteret efter instrument og stemme (f.eks. Trompet → 3. stemme).
+
+**Musiker:**
+1. ⚙️ → **Mit instrument** og **Min stemme** (f.eks. Trompet og 3.).
+2. ⚙️ → **📚 Orkestrets lager** → skriv orkesterkoden → **🔄 Hent min stemme**.
+3. Fremover hentes nye og opdaterede stemmer automatisk, når appen åbnes. Andre stemmer kan hentes enkeltvis under **Vis lageret**.
+
+**Admin (læg noder i lageret):**
+1. Læg sangen i dit eget bibliotek (foto/PDF eller MusicXML), og ret instrument og stemme under **ⓘ**.
+2. ⚙️ → **📚 Orkestrets lager** → **Admin: læg sange i lageret** → skriv admin-koden → **Læg den åbne sang i lageret**.
+3. Er sangen allerede i lageret, bliver den opdateret hos alle ved næste hentning. Med admin-koden udfyldt vises også **Fjern fra lageret** ved hver sang.
+
+Lageret ligger i volumen `oncue-data` og overlever opdateringer. Noder er ophavsretligt beskyttede – læg kun stemmer i lageret, som orkestret har rettighederne til, og del kun orkesterkoden med orkestrets medlemmer.
+
 ### Dele en sang (admin)
 1. Åbn sangen → **ⓘ** → **Del sangen med en anden bruger (admin)**.
 2. Skriv admin-koden, og tryk **Lav delingskode**.
@@ -109,7 +124,7 @@ OnCue læser kun filen og skriver aldrig noget tilbage til Box. OMR-serveren sle
 ## Godt at vide
 - homr bruger op til ca. 2 GB RAM, mens den genkender en side (grænse 3 GB i compose-filen).
 - Uden HTTPS virker alt undtagen offline-cache. Skal andre bruge appen hjemmefra, så sæt den bag HTTPS (f.eks. Cloudflare Tunnel eller Nginx Proxy Manager).
-- Noder er ophavsretligt beskyttede. OnCue deler ikke noder mellem brugere – hver musiker importerer sine egne stemmer.
+- Noder er ophavsretligt beskyttede. Læg kun stemmer i orkestrets lager, som orkestret har rettighederne til, og del kun orkesterkoden med medlemmerne.
 
 ## Tredjepart
 - [homr](https://github.com/liebharc/homr) – optisk nodegenkendelse

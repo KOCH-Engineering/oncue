@@ -16,6 +16,7 @@ ACCESS_CODE = os.environ.get("ACCESS_CODE", "").strip()
 ADMIN_CODE = os.environ.get("ADMIN_CODE", "").strip()
 SHARE_TTL = int(os.environ.get("SHARE_TTL", str(7 * 24 * 3600)))
 SHARE_DIR = os.environ.get("SHARE_DIR", "/data/shares")
+LIB_DIR = os.environ.get("LIB_DIR", "/data/library")
 JOB_TTL = int(os.environ.get("JOB_TTL", "3600"))
 MAX_PAGES = int(os.environ.get("MAX_PAGES", "12"))
 MAX_SIDE = int(os.environ.get("MAX_SIDE", "3600"))      # downscale very large photos
@@ -233,14 +234,18 @@ os.makedirs(SHARE_DIR, exist_ok=True)
 ALPH = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 
 
+def _check_admin_share(code):
+    if not ADMIN_CODE or (code or "").strip() != ADMIN_CODE:
+        raise HTTPException(401, "Forkert admin-kode")
+
+
 def _share_path(code: str) -> str:
     return os.path.join(SHARE_DIR, re.sub(r"[^A-Z0-9]", "", code.upper())[:12] + ".json")
 
 
 @app.post("/api/share")
 def share_create(song: dict = Body(...), x_admin_code: str | None = Header(None)):
-    if not ADMIN_CODE or (x_admin_code or "").strip() != ADMIN_CODE:
-        raise HTTPException(401, "Forkert admin-kode")
+    _check_admin_share(x_admin_code)
     if not isinstance(song.get("xml"), str) or len(song["xml"]) > 5_000_000:
         raise HTTPException(400, "Ingen eller for stor sang")
     keep = {k: song.get(k) for k in ("title", "instr", "voice", "part", "xml", "settings")}
@@ -278,6 +283,71 @@ def share_janitor():
 
 
 threading.Thread(target=share_janitor, daemon=True).start()
+
+
+# ---------------------------------------------------------------- orchestra library
+# A shared store: instrument -> part -> songs. Members read it with the orchestra code;
+# only the admin can add or remove songs.
+os.makedirs(LIB_DIR, exist_ok=True)
+lib_lock = threading.Lock()
+
+
+def _lib_path(sid: str) -> str:
+    return os.path.join(LIB_DIR, re.sub(r"[^a-z0-9]", "", sid.lower())[:40] + ".json")
+
+
+def _check_admin(code):
+    if not ADMIN_CODE or (code or "").strip() != ADMIN_CODE:
+        raise HTTPException(401, "Forkert admin-kode")
+
+
+@app.get("/api/library")
+def lib_list(x_access_code: str | None = Header(None)):
+    check_code(x_access_code)
+    out = []
+    for fn in sorted(os.listdir(LIB_DIR)):
+        if not fn.endswith(".json"):
+            continue
+        try:
+            with open(os.path.join(LIB_DIR, fn), encoding="utf-8") as f:
+                d = json.load(f)
+            out.append({k: d.get(k) for k in ("id", "title", "instr", "voice", "updated")})
+        except (OSError, ValueError):
+            pass
+    return out
+
+
+@app.get("/api/library/{sid}")
+def lib_get(sid: str, x_access_code: str | None = Header(None)):
+    check_code(x_access_code)
+    try:
+        with open(_lib_path(sid), encoding="utf-8") as f:
+            return json.load(f)
+    except FileNotFoundError:
+        raise HTTPException(404, "Sangen findes ikke i lageret")
+
+
+@app.post("/api/library")
+def lib_put(song: dict = Body(...), x_admin_code: str | None = Header(None)):
+    _check_admin(x_admin_code)
+    if not isinstance(song.get("xml"), str) or len(song["xml"]) > 5_000_000:
+        raise HTTPException(400, "Ingen eller for stor sang")
+    sid = song.get("id") or ("l" + uuid.uuid4().hex[:12])
+    rec = {k: song.get(k) for k in ("title", "instr", "voice", "xml", "settings")}
+    rec.update(id=re.sub(r"[^a-z0-9]", "", sid.lower())[:40], updated=time.time())
+    with lib_lock, open(_lib_path(rec["id"]), "w", encoding="utf-8") as f:
+        json.dump(rec, f)
+    return {"id": rec["id"], "updated": rec["updated"]}
+
+
+@app.delete("/api/library/{sid}")
+def lib_delete(sid: str, x_admin_code: str | None = Header(None)):
+    _check_admin(x_admin_code)
+    try:
+        os.remove(_lib_path(sid))
+    except FileNotFoundError:
+        raise HTTPException(404, "Sangen findes ikke i lageret")
+    return {"ok": True}
 
 
 app.mount("/", StaticFiles(directory=STATIC, html=True), name="static")
