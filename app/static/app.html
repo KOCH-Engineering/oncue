@@ -90,7 +90,6 @@ header.folded #settings{display:none}
   <label><input type="checkbox" id="swing"> Swing</label>
   <label><input type="checkbox" id="cues" checked> Spil små noder (stik/forslag)</label>
   <label>Ventilgreb <select id="fing"><option value="off">Fra</option><option value="circ">Cirkler</option><option value="num">Tal</option></select></label>
-  <label>Instrument <select id="ins"></select></label>
   <label>Stemning <select id="tr"><option value="-2" selected>B♭-trompet / kornet / klarinet</option><option value="-14">B♭ tenorsax / baryton (TC)</option><option value="-9">E♭ altsax / althorn</option><option value="-21">E♭ barytonsax</option><option value="3">E♭ klarinet / E♭ kornet</option><option value="-7">F horn</option><option value="0">C – fløjte / obo / C-trompet / basun / tuba (klingende)</option><option value="12">Piccolofløjte (klinger 8va)</option></select></label>
   <label>Klang <select id="snd"><option value="tp" selected>Trompet</option><option value="fl">Fløjte</option><option value="cl">Klarinet</option><option value="as">Altsax</option><option value="ts">Tenorsax</option><option value="hn">Horn / althorn</option><option value="tb">Basun</option><option value="syn">Syntetisk</option></select></label>
   <span id="sndInfo" style="font-size:13px;color:var(--muted)"></span>
@@ -515,10 +514,7 @@ function instrOf(s){ return s.instr||guessInstr(s.part); }
 function voiceOf(s){ return s.voice!=null?s.voice:guessVoice(s.part); }
 function songLabel(s){ const v=voiceOf(s), i=instrOf(s); return (s.title||'Uden titel')+' – '+(v?v+' ':'')+(i==='Andet'&&s.part?s.part:i.toLowerCase()); }
 function fillSel(sel,items,val){ sel.innerHTML=items.map(x=>'<option>'+x+'</option>').join(''); if(val!=null) sel.value=val; }
-$('impTr').innerHTML=$('tr').innerHTML; fillSel($('ins'),INSTR.map(x=>x[0]),'Trompet');
-$('ins').addEventListener('change',()=>{ const n=$('ins').value, s={instr:n}; $('tr').value=trOf(s); $('snd').value=sndOf(s);
-  const cur=LIB.find(x=>x.id===curId); if(cur){ cur.instr=n; cur.part=(voiceOf(cur)?voiceOf(cur)+' ':'')+n; }
-  renderScore(); saveCur(); if(playing) play(Math.max(S.first,curM),true); }); fillSel($('impInstr'),INSTR.map(x=>x[0]),'Trompet'); fillSel($('impVoice'),VOICES.map(v=>v||'—'),'1.');
+$('impTr').innerHTML=$('tr').innerHTML;  fillSel($('impInstr'),INSTR.map(x=>x[0]),'Trompet'); fillSel($('impVoice'),VOICES.map(v=>v||'—'),'1.');
 fillSel($('infInstr'),INSTR.map(x=>x[0])); fillSel($('infVoice'),VOICES.map(v=>v||'—'));
 $('impInstr').onchange=()=>{ const t=INSTR.find(x=>x[0]===$('impInstr').value); if(t&&[...$('impTr').options].some(o=>+o.value===t[1])) $('impTr').value=t[1]; };
 const vVal=sel=>sel.value==='—'?'':sel.value;
@@ -527,6 +523,7 @@ fillSel($('meInstr'),['—'].concat(INSTR.map(x=>x[0])),'—'); fillSel($('meVoi
 const ME={ get(){ try{ return JSON.parse(localStorage.getItem('oncue_me')||'{}'); }catch(e){ return {}; } }, set(o){ try{ localStorage.setItem('oncue_me',JSON.stringify(o)); }catch(e){} } };
 function applyMe(){ const me=ME.get(); if(me.instr){ $('meInstr').value=me.instr; $('impInstr').value=me.instr; $('impInstr').onchange(); }
   if(me.voice!=null){ $('meVoice').value=me.voice||'—'; $('impVoice').value=me.voice||'—'; } $('meOnly').checked=!!me.only; }
+$('meInstr').addEventListener('change',()=>{ const n=$('meInstr').value; if(n==='—') return; $('snd').value=sndOf({instr:n}); saveCur(); if(playing) play(Math.max(S.first,curM),true); });
 for(const id of ['meInstr','meVoice','meOnly']) $(id).addEventListener('change',()=>{ ME.set({instr:$('meInstr').value==='—'?'':$('meInstr').value, voice:vVal($('meVoice')), only:$('meOnly').checked}); applyMe(); refreshLib(curId); });
 applyMe();
 async function refreshLib(selectId){
@@ -547,12 +544,13 @@ function applySettings(s){ const st=(s&&s.settings)||{};
   if(st.tempo){ tempo.value=st.tempo; $('tv').textContent=st.tempo; }
   if(st.swing!=null) $('swing').checked=st.swing;
   $('tr').value=st.tr!=null?st.tr:trOf(s);
-  $('snd').value=st.snd||sndOf(s); $('ins').value=s?instrOf(s):'Trompet'; }
+  $('snd').value=st.snd||mySnd(s); }
+function mySnd(s){ const me=ME.get(); return sndOf(me.instr?{instr:me.instr}:s); }
 function sndOf(s){ return {'Fløjte':'fl','Piccolofløjte':'fl','Obo':'cl','Klarinet':'cl','Basklarinet':'cl','Altsax':'as','Tenorsax':'ts','Barytonsax':'ts','Horn':'hn','Basun':'tb','Euphonium':'tb','Tuba':'tb'}[instrOf(s||{})]||'tp'; }
 function trOf(s){ const t=INSTR.find(x=>x[0]===instrOf(s||{})); return t?t[1]:-2; }
-function hasValves(){ const e=document.getElementById('ins'), n=e&&e.value||'Trompet'; return ['Trompet','Kornet','Flygelhorn','Andet'].includes(n); }
+function hasValves(){ let n='Trompet'; try{ const s=LIB.find(x=>x.id===curId); if(s) n=instrOf(s); }catch(e){} return ['Trompet','Kornet','Flygelhorn','Andet'].includes(n); }
 async function openSong(id){
-  const s=LIB.find(x=>x.id===id); if(!s){ curId=null; await loadSong(DEMO); return; }
+  const s=LIB.find(x=>x.id===id); if(!s){ curId=null; await loadSong(DEMO); $('tr').value=-2; $('snd').value=mySnd(null); return; }
   curId=id; await loadSong(s.xml); applySettings(s);
   try{ localStorage.setItem('na_last',id); }catch(e){} }
 async function saveCur(xml){ const s=LIB.find(x=>x.id===curId); if(!s) return;
@@ -660,7 +658,7 @@ function openEditor(num){
 // song details
 $('btnInfo').onclick=()=>{ const s=LIB.find(x=>x.id===curId); if(!s) return;
   $('infTitle').value=s.title||''; $('infInstr').value=instrOf(s); $('infVoice').value=voiceOf(s)||'—'; $('shareMakeSt').textContent=''; $('inf').hidden=!$('inf').hidden; };
-$('infSave').onclick=async()=>{ const s=LIB.find(x=>x.id===curId); if(!s) return; s.title=$('infTitle').value.trim(); const chg=s.instr!==$('infInstr').value; s.instr=$('infInstr').value; if(chg){ s.settings=Object.assign(s.settings||{},{tr:String(trOf(s)),snd:sndOf(s)}); $('tr').value=trOf(s); $('snd').value=sndOf(s); renderScore(); } s.voice=vVal($('infVoice')); s.part=(s.voice?s.voice+' ':'')+s.instr;
+$('infSave').onclick=async()=>{ const s=LIB.find(x=>x.id===curId); if(!s) return; s.title=$('infTitle').value.trim(); const chg=s.instr!==$('infInstr').value; s.instr=$('infInstr').value; if(chg){ s.settings=Object.assign(s.settings||{},{tr:String(trOf(s)),snd:mySnd(s)}); $('tr').value=trOf(s); $('snd').value=mySnd(s); renderScore(); } s.voice=vVal($('infVoice')); s.part=(s.voice?s.voice+' ':'')+s.instr;
   await DB.put(s); await refreshLib(s.id); $('inf').hidden=true; };
 $('infDel').onclick=async()=>{ const s=LIB.find(x=>x.id===curId); if(!s) return; $('infDel').textContent==='Slet sangen'?($('infDel').textContent='Tryk igen for at slette'):(await DB.del(s.id), await refreshLib(), await openSong(''), $('inf').hidden=true, $('infDel').textContent='Slet sangen'); };
 $('infExport').onclick=()=>{ const s=LIB.find(x=>x.id===curId); if(!s) return; const a=document.createElement('a');
@@ -740,7 +738,7 @@ $('file').onchange=async e=>{ for(const f of e.target.files){ const x=await f.te
   await refreshLib(curId); await openSong(curId); };
 
 (async()=>{ await DB.open(); let last=''; try{ last=localStorage.getItem('na_last')||''; }catch(e){}
-  await refreshLib(last); await new Promise(r=>setTimeout(r,300)); if(last&&LIB.find(s=>s.id===last)) openSong(last); })();
+  await refreshLib(last); await new Promise(r=>setTimeout(r,300)); if(last&&LIB.find(s=>s.id===last)) openSong(last); else $('snd').value=mySnd(null); })();
 if('serviceWorker' in navigator && location.protocol==='https:') navigator.serviceWorker.register('sw.js').catch(()=>{});
 
 
