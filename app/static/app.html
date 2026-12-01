@@ -35,6 +35,7 @@ input[type=number]{width:64px}
 .modal{position:fixed;inset:0;background:#0006;z-index:60;display:flex;align-items:flex-start;justify-content:center;padding:60px 12px;overflow:auto}
 .mbox{background:#fff;border-radius:14px;padding:14px 18px;max-width:640px;width:100%;box-shadow:0 10px 40px #0005}
 .shbtns button{margin:3px 0}
+.shqr{display:flex;gap:14px;align-items:center;margin:6px 0}.shqr svg{width:190px;height:190px;flex:none}@media (max-width:520px){.shqr{flex-direction:column}}
 #fskip,#fstart{position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:40;font-size:18px;padding:14px 26px;border-radius:30px;border:0;background:var(--acc);color:#fff;box-shadow:0 6px 20px #0004;cursor:pointer;white-space:nowrap}
 #fstart{background:#1e8e3e}
 .barbox{position:absolute;pointer-events:none;border-radius:6px;z-index:5}
@@ -300,8 +301,9 @@ header.folded #settings{display:none}
   <p><label><input type="radio" name="shWho" value="ork" checked> I vores orkester <span class="small" id="shOrkTxt">(permanent link – kræver orkesterkoden)</span></label><br>
      <label><input type="radio" name="shWho" value="ext"> I et andet orkester / uden orkesterkode <span class="small">(virker i 7 dage)</span></label></p>
   <p id="shCopy" class="small" hidden>⚠️ Del kun noder uden for orkestret, hvis I har lov til det.</p>
+  <div class="shqr"><div id="shQr"></div><p class="small">📱 Sidemanden scanner koden med kameraet på sin telefon eller tablet – så åbner OnCue samme sted hos ham.</p></div>
   <p><input id="shUrl" readonly style="width:100%;box-sizing:border-box;font-size:14px"></p>
-  <p class="shbtns"><button id="shCp" class="primary">📋 Kopiér link</button> <button id="shMail">✉️ E-mail</button> <button id="shSms">💬 SMS</button> <button id="shNative" hidden>📤 Del…</button> <span id="shSt" class="small"></span></p>
+  <p class="shbtns"><button id="shCp" class="primary">📋 Kopiér link</button> <button id="shMail">✉️ Mailprogram</button> <button id="shGmail">Gmail</button> <button id="shOutlook">Outlook.com</button> <button id="shSms">💬 SMS</button> <button id="shNative" hidden>📤 Del…</button> <span id="shSt" class="small"></span></p>
   <div id="shAdm" hidden><p class="small" style="margin:10px 0 4px">👥 Send direkte til en i orkestret – sangen lander i modtagerens OnCue (ingen ny indscanning)</p>
     <select id="shUser"></select> <button id="shSend">Send til brugeren</button></div>
 </div></div>
@@ -1352,7 +1354,8 @@ async function shareUrl(){ const c=shCtx, ext=document.querySelector('input[name
   const q=new URLSearchParams({open:ref,bar:c.bar,tempo:c.tempo}); if(c.to) q.set('to',c.to); if(c.loop) q.set('loop','1');
   return location.origin+location.pathname+'#'+q.toString(); }
 async function shareRefresh(){ const st=$('shSt'); st.textContent=''; $('shCopy').hidden=document.querySelector('input[name=shWho]:checked').value!=='ext';
-  try{ $('shUrl').value=await shareUrl(); }catch(e){ $('shUrl').value=''; st.textContent='⚠️ '+e.message; } }
+  try{ $('shUrl').value=await shareUrl(); }catch(e){ $('shUrl').value=''; st.textContent='⚠️ '+e.message; }
+  try{ $('shQr').innerHTML=''; if($('shUrl').value){ const q=qrcode(0,'M'); q.addData($('shUrl').value); q.make(); $('shQr').innerHTML=q.createSvgTag({cellSize:5,margin:2,scalable:true}); } }catch(e){ $('shQr').textContent=''; } }
 $('btnLink').onclick=async()=>{ const cur=LIB.find(x=>x.id===curId), bar=pickNum||(playing?curM:0)||+from.value||S.first;
   shCtx={cur,demo:curDemo,bar,tempo:tempo.value,to:+to.value<S.last?to.value:'',loop:loop.checked,share:null,title:(cur?songLabel(cur):(S.title||'OnCue demo'))};
   $('shTitle').textContent=shCtx.title; $('shBar').textContent=bar; $('shTempo').textContent=shCtx.tempo; $('shLoop').textContent=shCtx.loop?(' og loop'+(shCtx.to?' til takt '+shCtx.to:'')):'';
@@ -1365,7 +1368,13 @@ $('wnClose').onclick=()=>{ $('welcomeNew').hidden=true; }; $('wnHome').onclick=(
 $('shClose').onclick=()=>{ $('shareDlg').hidden=true; }; $('shareDlg').onclick=e=>{ if(e.target.id==='shareDlg') $('shareDlg').hidden=true; };
 const shText=()=>'Øv med i OnCue: '+shCtx.title+' – fra takt '+shCtx.bar;
 $('shCp').onclick=async()=>{ if(!$('shUrl').value) return; try{ await navigator.clipboard.writeText($('shUrl').value); $('shSt').textContent='✅ Kopieret'; }catch(e){ $('shUrl').select(); $('shSt').textContent='Markeret – tryk Ctrl+C'; } };
-$('shMail').onclick=()=>{ if(!$('shUrl').value) return; location.href='mailto:?subject='+encodeURIComponent('OnCue: '+shCtx.title)+'&body='+encodeURIComponent(shText()+'\n\n'+$('shUrl').value+'\n\nÅbn linket på din telefon, iPad eller PC. Er du ny i OnCue, så guider appen dig til at oprette en gratis profil.'); };
+const shSubj=()=>'OnCue: '+shCtx.title, shBody=()=>shText()+'\n\n'+$('shUrl').value+'\n\nÅbn linket på din telefon, iPad eller PC. Er du ny i OnCue, så guider appen dig til at oprette en gratis profil.';
+async function shCopyQuiet(){ try{ await navigator.clipboard.writeText($('shUrl').value); return true; }catch(e){ return false; } }
+// mailto only works when Windows/macOS has a mail program set up – so also copy the link and offer webmail
+$('shMail').onclick=async()=>{ if(!$('shUrl').value) return; const ok=await shCopyQuiet(); const a=document.createElement('a'); a.href='mailto:?subject='+encodeURIComponent(shSubj())+'&body='+encodeURIComponent(shBody()); document.body.appendChild(a); a.click(); a.remove();
+  $('shSt').textContent=(ok?'Linket er også kopieret. ':'')+'Åbnede der ikke et mailprogram? Brug Gmail eller Outlook.com.'; };
+$('shGmail').onclick=()=>{ if(!$('shUrl').value) return; open('https://mail.google.com/mail/?view=cm&fs=1&su='+encodeURIComponent(shSubj())+'&body='+encodeURIComponent(shBody()),'_blank'); };
+$('shOutlook').onclick=()=>{ if(!$('shUrl').value) return; open('https://outlook.live.com/mail/0/deeplink/compose?subject='+encodeURIComponent(shSubj())+'&body='+encodeURIComponent(shBody()),'_blank'); };
 $('shSms').onclick=()=>{ if(!$('shUrl').value) return; location.href='sms:?&body='+encodeURIComponent(shText()+' '+$('shUrl').value); };
 $('shNative').onclick=async()=>{ if(!$('shUrl').value) return; try{ await navigator.share({title:'OnCue: '+shCtx.title,text:shText(),url:$('shUrl').value}); }catch(e){} };
 $('shSend').onclick=async()=>{ const c=shCtx.cur, song={xml:c.xml,title:c.title,instr:instrOf(c),voice:voiceOf(c),settings:c.settings||{}}; try{
