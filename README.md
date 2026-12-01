@@ -39,6 +39,7 @@ Efter det første build skal imaget gøres offentligt, så Portainer kan hente d
    - `ACCESS_CODE` = jeres orkesterkode
    - `ONCUE_PORT` = `8090` (eller en anden ledig port)
    - `TUNNEL_TOKEN` = token fra Cloudflare (se afsnittet om Cloudflare Tunnel nedenfor)
+   - `ADMIN_CODE` = din egen admin-kode (bruges til at dele sange med andre)
 9. Tryk **Deploy the stack**.
 10. Under **Containers** skal `oncue` stå som **running**.
 
@@ -77,6 +78,18 @@ Stacken indeholder en `cloudflared`-container (`oncue-tunnel`), der sender `http
 3. **📷 Ny sang** → vælg fotos eller en PDF (også fra Box/iCloud via Filer) → udfyld titel og stemme → skriv orkesterkoden → **Genkend noder**. En side tager ca. ½–3 minutter på en Pi 5.
 4. **✏️ Ret** → tryk på en takt for at rette pauselængde, taktart, optakt, eller indsætte/slette takter. Takter, hvor længden ikke passer, bliver listet øverst.
 5. Færdige MusicXML-filer: **📷 Ny sang** → **Åbn MusicXML-fil i stedet**.
+6. **Mit instrument og min stemme**: ⚙️ → **Mit instrument** og **Min stemme** (f.eks. Trompet, 3.). Biblioteket viser dit instrument først, dine stemmer får ★, og nye sange får instrument, stemme og stemning automatisk. **Vis kun mit instrument** skjuler resten.
+
+### Biblioteket
+Sangene er grupperet efter instrument (Trompet, Altsax, Fløjte …), og under hvert instrument står titel og stemme (1., 2., 3. …). Instrument og stemme kan rettes under **ⓘ**.
+
+### Dele en sang (admin)
+1. Åbn sangen → **ⓘ** → **Del sangen med en anden bruger (admin)**.
+2. Skriv admin-koden, og tryk **Lav delingskode**.
+3. Giv koden (f.eks. `K7Q2MX`) til modtageren.
+4. Modtageren: **📷 Ny sang** → **Hent en delt sang** → skriv koden og orkesterkoden → **Hent sang**.
+
+Koden virker i 7 dage.
 
 ## Noder fra Box (read-only)
 OnCue læser kun filen og skriver aldrig noget tilbage til Box. OMR-serveren sletter sin kopi, når noderne er genkendt.
@@ -97,6 +110,9 @@ OnCue læser kun filen og skriver aldrig noget tilbage til Box. OMR-serveren sle
 |---|---|---|
 | `ACCESS_CODE` | (tom = ingen kode) | Orkesterkode til OMR-serveren |
 | `ONCUE_PORT` | 8090 | Port på Pi'en |
+| `ADMIN_CODE` | (tom = deling slået fra) | Admin-kode til at lave delingskoder |
+| `TUNNEL_TOKEN` | – | Token til Cloudflare Tunnel |
+| `SHARE_TTL` | 604800 | Sekunder en delingskode virker (7 dage) |
 | `MAX_PAGES` | 12 | Højst sider pr. upload |
 | `MAX_SIDE` | 3600 | Større fotos bliver skaleret ned (px) |
 | `HOMR_TIMEOUT` | 1500 | Sekunder pr. side før opgivelse |

@@ -12,6 +12,9 @@ services:
       ACCESS_CODE: "${ACCESS_CODE:-}"
       MAX_PAGES: "${MAX_PAGES:-12}"
       HOMR_TIMEOUT: "${HOMR_TIMEOUT:-1500}"
+      ADMIN_CODE: "${ADMIN_CODE:-}"
+    volumes:
+      - oncue-data:/data        # admin share codes survive updates
     deploy:
       resources:
         limits:
@@ -27,3 +30,6 @@ services:
       TUNNEL_TOKEN: "${TUNNEL_TOKEN}"
     depends_on:
       - oncue
+
+volumes:
+  oncue-data:

@@ -13,6 +13,9 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 ACCESS_CODE = os.environ.get("ACCESS_CODE", "").strip()
+ADMIN_CODE = os.environ.get("ADMIN_CODE", "").strip()
+SHARE_TTL = int(os.environ.get("SHARE_TTL", str(7 * 24 * 3600)))
+SHARE_DIR = os.environ.get("SHARE_DIR", "/data/shares")
 JOB_TTL = int(os.environ.get("JOB_TTL", "3600"))
 MAX_PAGES = int(os.environ.get("MAX_PAGES", "12"))
 MAX_SIDE = int(os.environ.get("MAX_SIDE", "3600"))      # downscale very large photos
@@ -219,6 +222,62 @@ def job_status(jid: str, x_access_code: str | None = Header(None)):
         out["xml"] = j.get("xml"); out["info"] = j.get("info")
         jobs.pop(jid, None)  # nothing is kept on the server once fetched
     return JSONResponse(out)
+
+
+# ---------------------------------------------------------------- admin sharing
+# An admin can hand a song to another user through a short code (for testing).
+# Shares live in SHARE_DIR and expire after SHARE_TTL seconds.
+import json, secrets
+from fastapi import Body
+os.makedirs(SHARE_DIR, exist_ok=True)
+ALPH = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+
+
+def _share_path(code: str) -> str:
+    return os.path.join(SHARE_DIR, re.sub(r"[^A-Z0-9]", "", code.upper())[:12] + ".json")
+
+
+@app.post("/api/share")
+def share_create(song: dict = Body(...), x_admin_code: str | None = Header(None)):
+    if not ADMIN_CODE or (x_admin_code or "").strip() != ADMIN_CODE:
+        raise HTTPException(401, "Forkert admin-kode")
+    if not isinstance(song.get("xml"), str) or len(song["xml"]) > 5_000_000:
+        raise HTTPException(400, "Ingen eller for stor sang")
+    keep = {k: song.get(k) for k in ("title", "instr", "voice", "part", "xml", "settings")}
+    code = "".join(secrets.choice(ALPH) for _ in range(6))
+    with open(_share_path(code), "w", encoding="utf-8") as f:
+        json.dump({"t": time.time(), "song": keep}, f)
+    return {"code": code, "expires_in": SHARE_TTL}
+
+
+@app.get("/api/share/{code}")
+def share_get(code: str, x_access_code: str | None = Header(None)):
+    check_code(x_access_code)
+    p = _share_path(code)
+    try:
+        with open(p, encoding="utf-8") as f:
+            d = json.load(f)
+    except FileNotFoundError:
+        raise HTTPException(404, "Ukendt eller udløbet kode")
+    if time.time() - d["t"] > SHARE_TTL:
+        os.remove(p)
+        raise HTTPException(404, "Koden er udløbet")
+    return d["song"]
+
+
+def share_janitor():
+    while True:
+        time.sleep(3600)
+        for fn in os.listdir(SHARE_DIR):
+            p = os.path.join(SHARE_DIR, fn)
+            try:
+                if time.time() - os.path.getmtime(p) > SHARE_TTL:
+                    os.remove(p)
+            except OSError:
+                pass
+
+
+threading.Thread(target=share_janitor, daemon=True).start()
 
 
 app.mount("/", StaticFiles(directory=STATIC, html=True), name="static")

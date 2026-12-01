@@ -67,6 +67,9 @@ header.folded #settings{display:none}
   <button id="gear" aria-expanded="false" title="Indstillinger">⚙️<span class="lbl"> Indstillinger</span></button>
   </div>
   <div id="settings">
+  <label>Mit instrument <select id="meInstr"></select></label>
+  <label>Min stemme <select id="meVoice"></select></label>
+  <label><input type="checkbox" id="meOnly"> Vis kun mit instrument</label>
   <label>Sang <select id="song"></select></label>
   <button id="btnImport">📷 Ny sang</button>
   <button id="btnEdit">✏️ Ret</button>
@@ -96,17 +99,26 @@ header.folded #settings{display:none}
   <p class="small">Tag et foto af hver side, eller vælg en PDF. Flere sider bliver sat sammen til ét nummer. Genkendelsen tager typisk 1–3 minutter pr. side.</p>
   <label class="blk">Fotos / PDF <input type="file" id="impFiles" multiple accept="image/*,application/pdf"></label>
   <div class="grid"><label class="blk">Titel <input id="impTitle" placeholder="f.eks. Ox and Donkey Blues"></label>
-  <label class="blk">Stemme <input id="impPart" placeholder="f.eks. 2. trompet"></label>
+  <label class="blk">Instrument <select id="impInstr"></select></label>
+  <label class="blk">Stemme <select id="impVoice"></select></label>
   <label class="blk">Tempo (♩=) <input id="impTempo" inputmode="numeric" placeholder="valgfrit"></label>
-  <label class="blk">Instrument <select id="impTr"><option value="-2">B♭-trompet</option><option value="-9">E♭ alt</option><option value="-7">F horn</option><option value="0">C-trompet</option></select></label>
+  <label class="blk">Stemning <select id="impTr"><option value="-2">B♭-trompet</option><option value="-9">E♭ alt</option><option value="-7">F horn</option><option value="0">C-trompet</option></select></label>
   <label><input type="checkbox" id="impSwing"> Swing</label>
   <label class="blk">Orkesterkode <input id="code" autocomplete="off"></label></div>
   <p><button id="impGo" class="primary">Genkend noder</button> <button id="btnMusicXml">Åbn MusicXML-fil i stedet</button></p>
   <p id="impStatus" class="small"></p>
+  <h2 style="margin-top:18px">Hent en delt sang</h2>
+  <div class="grid"><label class="blk">Delingskode <input id="shareGet" autocomplete="off" autocapitalize="characters" placeholder="f.eks. K7Q2MX"></label></div>
+  <p><button id="shareGetGo">Hent sang</button> <span id="shareGetSt" class="small"></span></p>
 </section>
 <section id="inf" class="panel" hidden>
-  <div class="grid"><label class="blk">Titel <input id="infTitle"></label><label class="blk">Stemme <input id="infPart"></label></div>
+  <div class="grid"><label class="blk">Titel <input id="infTitle"></label><label class="blk">Instrument <select id="infInstr"></select></label><label class="blk">Stemme <select id="infVoice"></select></label></div>
   <p><button id="infSave" class="primary">Gem</button> <button id="infExport">Eksportér MusicXML</button> <button id="infDel">Slet sangen</button></p>
+  <details><summary class="small">Del sangen med en anden bruger (admin)</summary>
+    <div class="grid"><label class="blk">Admin-kode <input id="adminCode" type="password" autocomplete="off"></label></div>
+    <p><button id="shareMake">Lav delingskode</button> <span id="shareMakeSt" class="small"></span></p>
+    <p class="small">Koden virker i 7 dage. Modtageren skriver den under 📷 Ny sang → Hent en delt sang.</p>
+  </details>
 </section>
 <p id="edHint" class="hint" hidden>✏️ Ret-tilstand: tryk på en takt for at rette pauselængde, taktart, optakt eller slette/indsætte takter. Sammenlign takttallene med kasserne på dit ark.<br><span id="edSus"></span></p>
 <section id="ed" class="panel" hidden><h2 id="edTitle"></h2><div id="edBody"></div><p><button onclick="document.getElementById('ed').hidden=true">Luk</button></p></section>
@@ -464,12 +476,39 @@ const DB={ db:null,
   del(id){ return new Promise(res=>{ if(!this.db) return res(); const r=this.tx('readwrite').delete(id); r.onsuccess=()=>res(); r.onerror=()=>res(); }); } };
 let LIB=[], curId=null;
 const $=id=>document.getElementById(id);
-function songLabel(s){ return (s.title||'Uden titel')+(s.part?' – '+s.part:''); }
+const INSTR=[['Trompet',-2],['Kornet',-2],['Flygelhorn',-2],['Fløjte',0],['Piccolofløjte',0],['Obo',0],['Klarinet',-2],['Basklarinet',-14],['Altsax',-9],['Tenorsax',-14],['Barytonsax',-21],['Horn',-7],['Basun',0],['Euphonium',0],['Tuba',0],['Slagtøj',0],['Andet',0]];
+const VOICES=['1.','2.','3.','4.','Solo',''];
+function guessInstr(t){ t=(t||'').toLowerCase(); const M=[['trump|trompet','Trompet'],['cornet|kornet','Kornet'],['flugel|flygel','Flygelhorn'],['piccolo','Piccolofløjte'],['flute|fløjte|flöte','Fløjte'],['oboe|obo','Obo'],['bass ?clar|basklar','Basklarinet'],['clar|klar','Klarinet'],['alto|alt ?sax|altsax','Altsax'],['tenor ?sax|tenorsax','Tenorsax'],['bari','Barytonsax'],['horn','Horn'],['trombone|basun','Basun'],['euph|baryton','Euphonium'],['tuba','Tuba'],['perc|drum|slag','Slagtøj']];
+  for(const [re,n] of M) if(new RegExp(re).test(t)) return n; return 'Andet'; }
+function guessVoice(t){ const m=(t||'').match(/\b([1-4])(\.|st|nd|rd|th)/i); return m?m[1]+'.':''; }
+function instrOf(s){ return s.instr||guessInstr(s.part); }
+function voiceOf(s){ return s.voice!=null?s.voice:guessVoice(s.part); }
+function songLabel(s){ const v=voiceOf(s), i=instrOf(s); return (s.title||'Uden titel')+' – '+(v?v+' ':'')+(i==='Andet'&&s.part?s.part:i.toLowerCase()); }
+function fillSel(sel,items,val){ sel.innerHTML=items.map(x=>'<option>'+x+'</option>').join(''); if(val!=null) sel.value=val; }
+fillSel($('impInstr'),INSTR.map(x=>x[0]),'Trompet'); fillSel($('impVoice'),VOICES.map(v=>v||'—'),'1.');
+fillSel($('infInstr'),INSTR.map(x=>x[0])); fillSel($('infVoice'),VOICES.map(v=>v||'—'));
+$('impInstr').onchange=()=>{ const t=INSTR.find(x=>x[0]===$('impInstr').value); if(t&&[...$('impTr').options].some(o=>+o.value===t[1])) $('impTr').value=t[1]; };
+const vVal=sel=>sel.value==='—'?'':sel.value;
+// my profile: which instrument and part I play (stored on this device)
+fillSel($('meInstr'),['—'].concat(INSTR.map(x=>x[0])),'—'); fillSel($('meVoice'),VOICES.map(v=>v||'—'),'—');
+const ME={ get(){ try{ return JSON.parse(localStorage.getItem('oncue_me')||'{}'); }catch(e){ return {}; } }, set(o){ try{ localStorage.setItem('oncue_me',JSON.stringify(o)); }catch(e){} } };
+function applyMe(){ const me=ME.get(); if(me.instr){ $('meInstr').value=me.instr; $('impInstr').value=me.instr; $('impInstr').onchange(); }
+  if(me.voice!=null){ $('meVoice').value=me.voice||'—'; $('impVoice').value=me.voice||'—'; } $('meOnly').checked=!!me.only; }
+for(const id of ['meInstr','meVoice','meOnly']) $(id).addEventListener('change',()=>{ ME.set({instr:$('meInstr').value==='—'?'':$('meInstr').value, voice:vVal($('meVoice')), only:$('meOnly').checked}); applyMe(); refreshLib(curId); });
+applyMe();
 async function refreshLib(selectId){
   LIB=(await DB.all()).sort((a,b)=>songLabel(a).localeCompare(songLabel(b),'da'));
   const sel=$('song'); sel.innerHTML='';
   const o0=document.createElement('option'); o0.value=''; o0.textContent=LIB.length?'— vælg sang —':'Demo: skala'; sel.appendChild(o0);
-  for(const s of LIB){ const o=document.createElement('option'); o.value=s.id; o.textContent=songLabel(s); sel.appendChild(o); }
+  const order=INSTR.map(x=>x[0]); const groups={};
+  const me=ME.get();
+  for(const s of LIB){ if(me.only&&me.instr&&instrOf(s)!==me.instr) continue; (groups[instrOf(s)]=groups[instrOf(s)]||[]).push(s); }
+  const rank=x=>x===me.instr?-1:order.indexOf(x);
+  for(const ins of Object.keys(groups).sort((a,b)=>rank(a)-rank(b))){
+    const g=document.createElement('optgroup'); g.label=ins;
+    groups[ins].sort((a,b)=>(a.title||'').localeCompare(b.title||'','da')||((voiceOf(b)===me.voice)-(voiceOf(a)===me.voice))||(voiceOf(a)||'9').localeCompare(voiceOf(b)||'9'));
+    for(const s of groups[ins]){ const o=document.createElement('option'); o.value=s.id; o.textContent=(s.title||'Uden titel')+(voiceOf(s)?' – '+voiceOf(s)+' stemme':'')+(ins===me.instr&&voiceOf(s)===me.voice&&me.voice?' ★':''); g.appendChild(o); }
+    sel.appendChild(g); }
   if(selectId) sel.value=selectId; }
 function applySettings(s){ const st=(s&&s.settings)||{};
   if(st.tempo){ tempo.value=st.tempo; $('tv').textContent=st.tempo; }
@@ -495,7 +534,7 @@ $('impGo').onclick=async()=>{
   const files=[...$('impFiles').files]; if(!files.length) return setStatus('Vælg et eller flere fotos eller en PDF.',true);
   try{ localStorage.setItem('na_code',$('code').value.trim()); }catch(e){}
   const fd=new FormData(); files.forEach(f=>fd.append('files',f,f.name));
-  fd.append('title',$('impTitle').value); fd.append('part',$('impPart').value); fd.append('tempo',$('impTempo').value);
+  fd.append('title',$('impTitle').value); fd.append('part',(vVal($('impVoice'))?vVal($('impVoice'))+' ':'')+$('impInstr').value); fd.append('tempo',$('impTempo').value);
   $('impGo').disabled=true; setStatus('Sender '+files.length+' fil(er)…');
   try{
     const r=await fetch('api/convert',{method:'POST',body:fd,headers:{'X-Access-Code':$('code').value.trim()}});
@@ -508,7 +547,7 @@ $('impGo').onclick=async()=>{
       const j=await q.json(); setStatus(j.msg+' ('+Math.round((Date.now()-t0)/1000)+' s)');
       if(j.state==='error') throw new Error(j.msg);
       if(j.state==='done'){
-        const s={id:'s'+Date.now(),title:$('impTitle').value.trim(),part:$('impPart').value.trim(),xml:j.xml,created:Date.now(),
+        const s={id:'s'+Date.now(),title:$('impTitle').value.trim(),instr:$('impInstr').value,voice:vVal($('impVoice')),part:(vVal($('impVoice'))?vVal($('impVoice'))+' ':'')+$('impInstr').value,xml:j.xml,created:Date.now(),
           settings:{tempo:+($('impTempo').value||0)||null,swing:$('impSwing').checked,tr:$('impTr').value}};
         if(!s.title){ const d=new DOMParser().parseFromString(j.xml,'application/xml'); s.title=d.querySelector('work-title')?.textContent||'Ny sang'; }
         await DB.put(s); await refreshLib(s.id); await openSong(s.id);
@@ -583,16 +622,30 @@ function openEditor(num){
   $('ed').hidden=false; }
 // song details
 $('btnInfo').onclick=()=>{ const s=LIB.find(x=>x.id===curId); if(!s) return;
-  $('infTitle').value=s.title||''; $('infPart').value=s.part||''; $('inf').hidden=!$('inf').hidden; };
-$('infSave').onclick=async()=>{ const s=LIB.find(x=>x.id===curId); if(!s) return; s.title=$('infTitle').value.trim(); s.part=$('infPart').value.trim();
+  $('infTitle').value=s.title||''; $('infInstr').value=instrOf(s); $('infVoice').value=voiceOf(s)||'—'; $('shareMakeSt').textContent=''; $('inf').hidden=!$('inf').hidden; };
+$('infSave').onclick=async()=>{ const s=LIB.find(x=>x.id===curId); if(!s) return; s.title=$('infTitle').value.trim(); s.instr=$('infInstr').value; s.voice=vVal($('infVoice')); s.part=(s.voice?s.voice+' ':'')+s.instr;
   await DB.put(s); await refreshLib(s.id); $('inf').hidden=true; };
 $('infDel').onclick=async()=>{ const s=LIB.find(x=>x.id===curId); if(!s) return; $('infDel').textContent==='Slet sangen'?($('infDel').textContent='Tryk igen for at slette'):(await DB.del(s.id), await refreshLib(), await openSong(''), $('inf').hidden=true, $('infDel').textContent='Slet sangen'); };
 $('infExport').onclick=()=>{ const s=LIB.find(x=>x.id===curId); if(!s) return; const a=document.createElement('a');
   a.href=URL.createObjectURL(new Blob([s.xml],{type:'application/vnd.recordare.musicxml+xml'})); a.download=songLabel(s).replace(/[^\wæøåÆØÅ -]+/g,'')+'.musicxml'; a.click(); };
+// admin: share a song with another user through a short-lived code
+$('shareMake').onclick=async()=>{ const s=LIB.find(x=>x.id===curId); if(!s) return; const st=$('shareMakeSt'); st.textContent='…';
+  try{ const r=await fetch('api/share',{method:'POST',headers:{'Content-Type':'application/json','X-Admin-Code':$('adminCode').value.trim()},
+      body:JSON.stringify({title:s.title,instr:instrOf(s),voice:voiceOf(s),part:s.part,xml:s.xml,settings:s.settings||{}})});
+    const j=await r.json(); if(!r.ok) throw new Error(j.detail||r.statusText); st.textContent='Delingskode: '+j.code; }
+  catch(e){ st.textContent='⚠️ '+e.message; } };
+$('shareGetGo').onclick=async()=>{ const c=$('shareGet').value.trim().toUpperCase(), st=$('shareGetSt'); if(!c) return; st.textContent='…';
+  try{ try{ localStorage.setItem('na_code',$('code').value.trim()); }catch(e){}
+    const r=await fetch('api/share/'+encodeURIComponent(c),{headers:{'X-Access-Code':$('code').value.trim()}});
+    const j=await r.json(); if(!r.ok) throw new Error(j.detail||r.statusText);
+    const s={id:'s'+Date.now(),title:j.title,instr:j.instr,voice:j.voice,part:j.part,xml:j.xml,settings:j.settings||{},created:Date.now()};
+    await DB.put(s); await refreshLib(s.id); await openSong(s.id); st.textContent='✅ '+songLabel(s)+' er lagt i dit bibliotek'; }
+  catch(e){ st.textContent='⚠️ '+e.message; } };
 // MusicXML files go straight into the library
 $('file').onchange=async e=>{ for(const f of e.target.files){ const x=await f.text(); const d=new DOMParser().parseFromString(x,'application/xml');
     const s={id:'s'+Date.now()+Math.random().toString(36).slice(2,6),title:d.querySelector('work-title')?.textContent||f.name.replace(/\.[^.]+$/,''),
-      part:d.querySelector('score-part part-name')?.textContent||'',xml:x,created:Date.now(),settings:{}}; await DB.put(s); curId=s.id; }
+      part:d.querySelector('score-part part-name')?.textContent||'',xml:x,created:Date.now(),settings:{}};
+    s.instr=guessInstr(s.part+' '+f.name); s.voice=guessVoice(s.part+' '+f.name); await DB.put(s); curId=s.id; }
   await refreshLib(curId); await openSong(curId); };
 
 (async()=>{ await DB.open(); let last=''; try{ last=localStorage.getItem('na_last')||''; }catch(e){}
