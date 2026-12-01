@@ -192,21 +192,28 @@ threading.Thread(target=janitor, daemon=True).start()
 
 
 # ---------------------------------------------------------------- API
-_latest = {"t": 0, "sha": ""}
+_latest = {"t": 0, "sha": "", "ok": 0}
 def latest_built():
-    """Newest image GitHub has built: the sha tag the workflow writes into docker-compose.yml on main (cached 3 min)."""
+    """Newest image GitHub has built: the sha tag the workflow writes into docker-compose.yml on main.
+    Asks GitHub's API first (fresh), then raw.githubusercontent.com (CDN-cached ~5 min). Cached 2 min; failures retried after 20 s."""
     import urllib.request
-    if time.time() - _latest["t"] > 120:
+    if time.time() - _latest["t"] > (120 if _latest["ok"] else 20):
         _latest["t"] = time.time()
-        try:
-            # GitHub's API (not raw.githubusercontent.com, whose CDN caches for ~5 min); 60 req/h is plenty with this cache
-            u = os.environ.get("ONCUE_COMPOSE_URL", "https://api.github.com/repos/KOCH-Engineering/oncue/contents/docker-compose.yml?ref=main")
-            req = urllib.request.Request(u, headers={"Accept": "application/vnd.github.raw", "User-Agent": "OnCue"})
-            txt = urllib.request.urlopen(req, timeout=4).read().decode()
-            m = re.search(r"image:\s*\S+:sha-([0-9a-f]{7,40})", txt)
-            _latest["sha"] = m.group(1) if m else ""
-        except Exception:
-            pass
+        urls = [os.environ.get("ONCUE_COMPOSE_URL", "")] if os.environ.get("ONCUE_COMPOSE_URL") else [
+            "https://api.github.com/repos/KOCH-Engineering/oncue/contents/docker-compose.yml?ref=main",
+            "https://raw.githubusercontent.com/KOCH-Engineering/oncue/main/docker-compose.yml"]
+        for u in urls:
+            try:
+                req = urllib.request.Request(u, headers={"Accept": "application/vnd.github.raw", "User-Agent": "OnCue"})
+                txt = urllib.request.urlopen(req, timeout=6).read().decode()
+                m = re.search(r"image:\s*\S+:sha-([0-9a-f]{7,40})", txt)
+                if m:
+                    _latest.update(sha=m.group(1), ok=1)
+                    break
+            except Exception as e:
+                print("update check failed:", u, e, flush=True)
+        else:
+            _latest["ok"] = 0
     return _latest["sha"]
 
 
