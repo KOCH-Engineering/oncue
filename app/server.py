@@ -742,7 +742,7 @@ def _ucode(c: str | None) -> str:
 def _valid_own_code(c: str) -> str:
     """A code the member chose: 6-24 letters/digits/dash, not only letters of a short name, not taken."""
     k = _ucode(c)
-    if len(k) < 6 or k != (c or "").strip().upper():
+    if len(k) < 6 or k != (c or "").strip().upper():  # letters may be typed in either case; codes match case-insensitively
         raise HTTPException(400, "Koden skal være 6–24 tegn: bogstaver, tal eller bindestreg (f.eks. KOCH-TROMPET3)")
     if os.path.exists(_udir(k)):
         raise HTTPException(409, "Den kode er allerede taget – vælg en anden")
@@ -823,7 +823,7 @@ def user_create(body: dict = Body(...), x_access_code: str | None = Header(None)
             code = "".join(secrets.choice(_UC) for _ in range(6))
             if not os.path.exists(_udir(code)):
                 break
-    u = dict(p, code=code, created=time.time()); _usave(u)
+    u = dict(p, code=code, shown=(str(body.get("code") or "").strip() or code), created=time.time()); _usave(u)
     return u
 
 
@@ -845,7 +845,7 @@ def me_code(body: dict = Body(...), x_user_code: str | None = Header(None)):
     u = _uload(x_user_code or ""); new = _valid_own_code(str(body.get("code") or ""))
     with users_lock:
         os.rename(_udir(u["code"]), _udir(new))
-    u["code"] = new; _usave(u)
+    u["code"] = new; u["shown"] = str(body.get("code") or "").strip(); _usave(u)
     return u
 
 
