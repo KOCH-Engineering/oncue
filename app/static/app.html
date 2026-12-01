@@ -90,7 +90,7 @@ header.folded #settings{display:none}
   <label><input type="checkbox" id="swing"> Swing</label>
   <label><input type="checkbox" id="cues" checked> Spil små noder (stik/forslag)</label>
   <label>Ventilgreb <select id="fing"><option value="off">Fra</option><option value="circ">Cirkler</option><option value="num">Tal</option></select></label>
-  <label>Instrument <select id="tr"><option value="-2" selected>B♭-trompet / kornet / klarinet</option><option value="-14">B♭ tenorsax / baryton (TC)</option><option value="-9">E♭ altsax / althorn</option><option value="-21">E♭ barytonsax</option><option value="3">E♭ klarinet / E♭ kornet</option><option value="-7">F horn</option><option value="0">C-trompet / fløjte / obo</option></select></label>
+  <label>Instrument <select id="tr"><option value="-2" selected>B♭-trompet / kornet / klarinet</option><option value="-14">B♭ tenorsax / baryton (TC)</option><option value="-9">E♭ altsax / althorn</option><option value="-21">E♭ barytonsax</option><option value="3">E♭ klarinet / E♭ kornet</option><option value="-7">F horn</option><option value="0">C – fløjte / obo / C-trompet / basun / tuba (klingende)</option><option value="12">Piccolofløjte (klinger 8va)</option></select></label>
   <label>Klang <select id="snd"><option value="tp" selected>Trompet</option><option value="syn">Syntetisk</option></select></label>
   <span id="sndInfo" style="font-size:13px;color:var(--muted)"></span>
   <label><input type="checkbox" id="count" checked> Indtælling</label>
@@ -110,7 +110,7 @@ header.folded #settings{display:none}
   <label class="blk">Instrument <select id="impInstr"></select></label>
   <label class="blk">Stemme <select id="impVoice"></select></label>
   <label class="blk">Tempo (♩=) <input id="impTempo" inputmode="numeric" placeholder="valgfrit"></label>
-  <label class="blk">Stemning <select id="impTr"><option value="-2">B♭-trompet</option><option value="-9">E♭ alt</option><option value="-7">F horn</option><option value="0">C-trompet</option></select></label>
+  <label class="blk">Stemning <select id="impTr"></select></label>
   <label><input type="checkbox" id="impSwing"> Swing</label>
   <label class="blk">Orkesterkode <input id="code" autocomplete="off"></label></div>
   <p><button id="impGo" class="primary">Genkend noder</button> <button id="btnMusicXml">Åbn MusicXML-fil i stedet</button></p>
@@ -283,7 +283,7 @@ function markAcc(){ const NS='http://www.w3.org/2000/svg';
     const ci=document.createElementNS(NS,'circle'); ci.setAttribute('cx',cx); ci.setAttribute('cy',cy); ci.setAttribute('r',r);
     ci.setAttribute('stroke','#000'); ci.setAttribute('stroke-width',0.9); ci.setAttribute('fill',c[1]==='\u200b'?'#000':'#fff');
     t.parentNode.insertBefore(ci,t); t.setAttribute('fill-opacity','0'); t.style.fillOpacity=0; } }
-async function renderScore(){ try{ const fm=document.getElementById('fing').value; let x=fm!=='off'?addFingering(curXML,fm):curXML;
+async function renderScore(){ try{ const fm=hasValves()?document.getElementById('fing').value:'off'; let x=fm!=='off'?addFingering(curXML,fm):curXML;
     x=x.replace(/\s(default-y|relative-y)="[^"]*"/g,''); // OMR positions can push dynamics far from the staff: let the renderer place them
     await osmd.load(x); try{ osmd.zoom=innerWidth<=500?0.55:innerWidth<=800?0.75:1; const E=osmd.EngravingRules; const nar=innerWidth<=700; E.PageLeftMargin=nar?1:3; E.PageRightMargin=nar?1:3; E.PageTopMargin=nar?1:4; E.PageBottomMargin=2; E.FingeringPosition=0; E.FingeringPositionFromXML=true; E.FingeringInsideStafflines=false; E.FingeringFontSize=1.05; osmd.EngravingRules.BetweenStaffLinesDistance=Math.max(osmd.EngravingRules.BetweenStaffLinesDistance,0);}catch(e){} osmd.render(); markAcc(); pageMarks(); osmd.cursor.reset(); osmd.cursor.show(); }
   catch(err){ document.getElementById('score').textContent='Kunne ikke vise noderne (afspilning virker stadig).'; } }
@@ -496,7 +496,7 @@ const DB={ db:null,
   del(id){ return new Promise(res=>{ if(!this.db) return res(); const r=this.tx('readwrite').delete(id); r.onsuccess=()=>res(); r.onerror=()=>res(); }); } };
 let LIB=[], curId=null;
 const $=id=>document.getElementById(id);
-const INSTR=[['Trompet',-2],['Kornet',-2],['Flygelhorn',-2],['Fløjte',0],['Piccolofløjte',0],['Obo',0],['Klarinet',-2],['Basklarinet',-14],['Altsax',-9],['Tenorsax',-14],['Barytonsax',-21],['Horn',-7],['Basun',0],['Euphonium',0],['Tuba',0],['Slagtøj',0],['Andet',0]];
+const INSTR=[['Trompet',-2],['Kornet',-2],['Flygelhorn',-2],['Fløjte',0],['Piccolofløjte',12],['Obo',0],['Klarinet',-2],['Basklarinet',-14],['Altsax',-9],['Tenorsax',-14],['Barytonsax',-21],['Horn',-7],['Basun',0],['Euphonium',0],['Tuba',0],['Slagtøj',0],['Andet',0]];
 const VOICES=['1.','2.','3.','4.','Solo',''];
 function guessInstr(t){ t=(t||'').toLowerCase(); const M=[['trump|trompet','Trompet'],['cornet|kornet','Kornet'],['flugel|flygel','Flygelhorn'],['piccolo','Piccolofløjte'],['flute|fløjte|flöte','Fløjte'],['oboe|obo','Obo'],['bass ?clar|basklar','Basklarinet'],['clar|klar','Klarinet'],['alto|alt ?sax|altsax','Altsax'],['tenor ?sax|tenorsax','Tenorsax'],['bari','Barytonsax'],['horn','Horn'],['trombone|basun','Basun'],['euph|baryton','Euphonium'],['tuba','Tuba'],['perc|drum|slag','Slagtøj']];
   for(const [re,n] of M) if(new RegExp(re).test(t)) return n; return 'Andet'; }
@@ -505,7 +505,7 @@ function instrOf(s){ return s.instr||guessInstr(s.part); }
 function voiceOf(s){ return s.voice!=null?s.voice:guessVoice(s.part); }
 function songLabel(s){ const v=voiceOf(s), i=instrOf(s); return (s.title||'Uden titel')+' – '+(v?v+' ':'')+(i==='Andet'&&s.part?s.part:i.toLowerCase()); }
 function fillSel(sel,items,val){ sel.innerHTML=items.map(x=>'<option>'+x+'</option>').join(''); if(val!=null) sel.value=val; }
-fillSel($('impInstr'),INSTR.map(x=>x[0]),'Trompet'); fillSel($('impVoice'),VOICES.map(v=>v||'—'),'1.');
+$('impTr').innerHTML=$('tr').innerHTML; fillSel($('impInstr'),INSTR.map(x=>x[0]),'Trompet'); fillSel($('impVoice'),VOICES.map(v=>v||'—'),'1.');
 fillSel($('infInstr'),INSTR.map(x=>x[0])); fillSel($('infVoice'),VOICES.map(v=>v||'—'));
 $('impInstr').onchange=()=>{ const t=INSTR.find(x=>x[0]===$('impInstr').value); if(t&&[...$('impTr').options].some(o=>+o.value===t[1])) $('impTr').value=t[1]; };
 const vVal=sel=>sel.value==='—'?'':sel.value;
@@ -533,7 +533,10 @@ async function refreshLib(selectId){
 function applySettings(s){ const st=(s&&s.settings)||{};
   if(st.tempo){ tempo.value=st.tempo; $('tv').textContent=st.tempo; }
   if(st.swing!=null) $('swing').checked=st.swing;
-  if(st.tr!=null) $('tr').value=st.tr; }
+  $('tr').value=st.tr!=null?st.tr:trOf(s); }
+function trOf(s){ const t=INSTR.find(x=>x[0]===instrOf(s||{})); return t?t[1]:-2; }
+const VALVED=['Trompet','Kornet','Flygelhorn'];
+function hasValves(){ const s=LIB.find(x=>x.id===curId); return !s||VALVED.includes(instrOf(s))||instrOf(s)==='Andet'; }
 async function openSong(id){
   const s=LIB.find(x=>x.id===id); if(!s){ curId=null; await loadSong(DEMO); return; }
   curId=id; await loadSong(s.xml); applySettings(s);
@@ -643,7 +646,7 @@ function openEditor(num){
 // song details
 $('btnInfo').onclick=()=>{ const s=LIB.find(x=>x.id===curId); if(!s) return;
   $('infTitle').value=s.title||''; $('infInstr').value=instrOf(s); $('infVoice').value=voiceOf(s)||'—'; $('shareMakeSt').textContent=''; $('inf').hidden=!$('inf').hidden; };
-$('infSave').onclick=async()=>{ const s=LIB.find(x=>x.id===curId); if(!s) return; s.title=$('infTitle').value.trim(); s.instr=$('infInstr').value; s.voice=vVal($('infVoice')); s.part=(s.voice?s.voice+' ':'')+s.instr;
+$('infSave').onclick=async()=>{ const s=LIB.find(x=>x.id===curId); if(!s) return; s.title=$('infTitle').value.trim(); const chg=s.instr!==$('infInstr').value; s.instr=$('infInstr').value; if(chg){ s.settings=Object.assign(s.settings||{},{tr:String(trOf(s))}); $('tr').value=trOf(s); renderScore(); } s.voice=vVal($('infVoice')); s.part=(s.voice?s.voice+' ':'')+s.instr;
   await DB.put(s); await refreshLib(s.id); $('inf').hidden=true; };
 $('infDel').onclick=async()=>{ const s=LIB.find(x=>x.id===curId); if(!s) return; $('infDel').textContent==='Slet sangen'?($('infDel').textContent='Tryk igen for at slette'):(await DB.del(s.id), await refreshLib(), await openSong(''), $('inf').hidden=true, $('infDel').textContent='Slet sangen'); };
 $('infExport').onclick=()=>{ const s=LIB.find(x=>x.id===curId); if(!s) return; const a=document.createElement('a');
