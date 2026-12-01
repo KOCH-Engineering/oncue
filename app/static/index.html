@@ -2,9 +2,9 @@
 <html lang="da"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>OnCue</title>
-<link rel="manifest" href="manifest.webmanifest"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="OnCue"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" type="image/png" href="favicon.png"><meta name="theme-color" content="#b5651d">
+<link rel="manifest" href="manifest.webmanifest"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="OnCue"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" type="image/png" href="favicon.png"><meta name="theme-color" content="#1f5fc4">
 <style>
-:root{--bg:#faf8f4;--fg:#1d1d1f;--acc:#b5651d;--muted:#6b6b6b}
+:root{--bg:#faf8f4;--fg:#1d1d1f;--acc:#1f5fc4;--muted:#6b6b6b}
 *{box-sizing:border-box}body{margin:0;font-family:-apple-system,system-ui,sans-serif;background:var(--bg);color:var(--fg)}
 header{position:sticky;top:0;z-index:5;background:#fff;border-bottom:1px solid #e5e0d8;padding:10px 14px;display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center}
 h1{font-size:16px;margin:0 12px 0 0}
@@ -16,13 +16,13 @@ input[type=number]{width:64px}
 #pos{font-variant-numeric:tabular-nums;font-weight:600;min-width:90px}
 #score{cursor:pointer;padding:8px;background:#fff;margin:12px;border-radius:12px}
 @media(max-width:700px){ #score{margin:6px 4px;padding:2px;border-radius:8px} }
-#pbar{position:relative;margin:5px 0 0;height:22px;border-radius:7px;background:#efe6da;overflow:hidden}
+#pbar{position:relative;margin:5px 0 0;height:22px;border-radius:7px;background:#e3ecf9;overflow:hidden}
 #pbar[hidden]{display:block!important;visibility:hidden}
 #pfill{position:absolute;inset:0 auto 0 0;width:0;background:var(--acc)}
 #ptxt{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-weight:600;font-size:13px;color:#1d1d1f;white-space:nowrap}
 #pauses{margin:10px 12px 0;display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:14px}
 #pauses .chip{display:flex;align-items:center;gap:6px;padding:6px 10px;border:1px solid #d6cfc4;border-radius:20px;background:#fff;cursor:pointer;user-select:none}
-#pauses .chip.on{background:#f3e3d3;border-color:var(--acc)}
+#pauses .chip.on{background:#dbe8fb;border-color:var(--acc)}
 #pauses .chip input{display:none}
 .panel{margin:12px;padding:12px 16px;background:#fff;border:1px solid #e5e0d8;border-radius:12px}
 .panel h2{font-size:17px;margin:4px 0 8px}.small{font-size:14px;color:var(--muted)}
@@ -45,7 +45,7 @@ header .bar{display:flex;align-items:center;gap:8px;flex-wrap:nowrap}
 #beats{display:flex;gap:4px;flex:none}
 #beats i{width:14px;height:22px;border-radius:4px;background:#e6e0d6}
 #beats i.on{background:#555}
-#beats i.one{background:var(--acc)}
+#beats i.one{background:#f2b705}
 @media(max-width:700px){ #beats{gap:3px} #beats i{width:9px;height:20px;border-radius:3px} }
 header .bar button{padding:8px 12px;flex:none}
 #pos{flex:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;width:9.5em}
@@ -53,7 +53,7 @@ header .bar button{padding:8px 12px;flex:none}
 header .bar button{font-variant-emoji:text}
 #settings{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;padding-top:8px}
 header.folded #settings{display:none}
-#gear[aria-expanded=true]{background:#f3e3d3;border-color:var(--acc)}
+#gear[aria-expanded=true]{background:#dbe8fb;border-color:var(--acc)}
 @media(max-width:700px){ header .lbl{display:none} #pos{min-width:0;font-size:14px;width:5.6em} #play{width:46px;text-align:center} header .bar button{padding:8px 10px} #ttlrow h1{font-size:13px;padding-top:4px} #songQuick{font-size:13px} }
 #pauses.folded{display:none}
 </style></head><body>
@@ -233,10 +233,10 @@ function markPage(k){ const nav=document.getElementById('pagesNav'); if(!nav) re
 function pageMarks(){ try{ const svg=document.querySelector('#score svg'); if(!svg) return; pageNav(); const NS='http://www.w3.org/2000/svg';
     (S.pages||[]).slice(1).forEach((p,i)=>{ const gm=osmd.GraphicSheet.MeasureList.map(r=>r[0]).find(g=>g&&g.MeasureNumber===p); if(!gm) return;
       const ps=gm.PositionAndShape, x=ps.AbsolutePosition.x*10, y=ps.AbsolutePosition.y*10;
-      const ln=document.createElementNS(NS,'rect'); ln.setAttribute('x',x-3); ln.setAttribute('y',y-22); ln.setAttribute('width',4); ln.setAttribute('height',68); ln.setAttribute('fill','#b5651d');
+      const ln=document.createElementNS(NS,'rect'); ln.setAttribute('x',x-3); ln.setAttribute('y',y-22); ln.setAttribute('width',4); ln.setAttribute('height',68); ln.setAttribute('fill','#1f5fc4');
       const tb=document.createElementNS(NS,'rect'), tx=document.createElementNS(NS,'text'); tx.textContent='Side '+(i+2);
       tx.setAttribute('x',x+5); tx.setAttribute('y',y-10); tx.setAttribute('font-size',13); tx.setAttribute('font-weight','700'); tx.setAttribute('font-family','-apple-system,system-ui,sans-serif'); tx.setAttribute('fill','#fff');
-      tb.setAttribute('x',x+1); tb.setAttribute('y',y-23); tb.setAttribute('width',52); tb.setAttribute('height',18); tb.setAttribute('rx',4); tb.setAttribute('fill','#b5651d');
+      tb.setAttribute('x',x+1); tb.setAttribute('y',y-23); tb.setAttribute('width',52); tb.setAttribute('height',18); tb.setAttribute('rx',4); tb.setAttribute('fill','#1f5fc4');
       svg.append(ln,tb,tx); }); }catch(e){} }
 function markAcc(){ const NS='http://www.w3.org/2000/svg';
   for(const t of document.querySelectorAll('#score svg text')){ const c=t.textContent;
@@ -323,8 +323,8 @@ function beatLight(i,n,num){ // visual metronome: one box per beat next to the b
 let beatG=null;
 function beatInScore(i,n,num){ // a row of beat boxes right above the bar being played; the current beat lights up
   try{ const svg=document.querySelector('#score svg'); if(!svg||!osmd) return;
-    const col=i===0?'#b5651d':'#444';
-    if(mark){ const r=mark.g.lastChild; r.setAttribute('stroke-width',i===0?6:4.5); r.setAttribute('stroke',col); clearTimeout(r.__t); r.__t=setTimeout(()=>{ r.setAttribute('stroke-width',2.5); r.setAttribute('stroke','#b5651d'); },120); }
+    const col=i===0?'#f2b705':'#444';
+    if(mark){ const r=mark.g.lastChild; r.setAttribute('stroke-width',i===0?6:4.5); r.setAttribute('stroke',col); clearTimeout(r.__t); r.__t=setTimeout(()=>{ r.setAttribute('stroke-width',2.5); r.setAttribute('stroke','#1f5fc4'); },120); }
     const GL=osmd.GraphicSheet.MeasureList.map(row=>row[0]);
     let gm=GL.find(g=>g&&g.MeasureNumber===num);
     if(!gm){ const r=runAt(num); if(r) gm=GL.find(g=>g&&g.MeasureNumber===r.a); } // bars inside a multirest share its graphic
@@ -396,8 +396,8 @@ function scoreMark(num,f){ // frame on the current bar in the score; inside a pa
       const z=10, ps=gm.PositionAndShape, x=ps.AbsolutePosition.x*z, y=(ps.AbsolutePosition.y-1.5)*z, w=ps.Size.width*z, h=7*z;
       const NS='http://www.w3.org/2000/svg', g=document.createElementNS(NS,'g');
       const bg=document.createElementNS(NS,'rect'); bg.setAttribute('x',x); bg.setAttribute('y',y); bg.setAttribute('width',w); bg.setAttribute('height',h);
-      bg.setAttribute('rx',6); bg.setAttribute('fill','none'); bg.setAttribute('stroke','#b5651d'); bg.setAttribute('stroke-width',2.5);
-      const fl=document.createElementNS(NS,'rect'); fl.setAttribute('x',x); fl.setAttribute('y',y); fl.setAttribute('height',h); fl.setAttribute('rx',6); fl.setAttribute('fill','#b5651d'); fl.setAttribute('fill-opacity',.22);
+      bg.setAttribute('rx',6); bg.setAttribute('fill','none'); bg.setAttribute('stroke','#1f5fc4'); bg.setAttribute('stroke-width',2.5);
+      const fl=document.createElementNS(NS,'rect'); fl.setAttribute('x',x); fl.setAttribute('y',y); fl.setAttribute('height',h); fl.setAttribute('rx',6); fl.setAttribute('fill','#1f5fc4'); fl.setAttribute('fill-opacity',.22);
       g.append(fl,bg); svg.insertBefore(g,svg.firstChild); mark={num,g,fl,w}; const rr=bg.getBoundingClientRect(), top=(document.querySelector('header').offsetHeight||0)+60;
       if(Date.now()-userScrollT>4000&&(rr.top<top||rr.bottom>innerHeight-20)) bg.scrollIntoView({block:'center',behavior:'smooth'}); }
     mark.fl.setAttribute('width',f==null?0:Math.max(0,Math.min(1,f))*mark.w); }catch(e){} }
