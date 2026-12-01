@@ -51,6 +51,8 @@ ol.start{margin:0;padding-left:1.3em;max-width:46em}
 ol.start li{margin:8px 0}
 code{background:light-dark(#e9eff9,#1b2b50);padding:2px 6px;border-radius:6px;font-size:15px;overflow-wrap:anywhere}
 .note{color:var(--muted);font-size:15px;max-width:46em}
+.lic{padding-left:1.2em;line-height:1.7}
+#om h3{margin:22px 0 6px;font-size:17px}
 footer{padding:28px max(5vw,18px) 40px;color:var(--muted);font-size:15px}
 footer .wrap{display:flex;flex-wrap:wrap;gap:8px 24px;justify-content:space-between}
 @media(max-width:760px){.top{grid-template-columns:1fr}.logo{max-width:220px;order:-1}.steps{grid-template-columns:1fr}}
@@ -110,6 +112,22 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:8px 24px;justify-content:space-betw
       <li>Tjek takttallene mod kasserne på dit ark, og ret med <strong>✏️ Ret</strong>, hvis noget ikke passer.</li>
     </ol>
     <p class="note">Dine sange gemmes på din egen telefon eller tablet. Orkestrets fælles lager kræver orkesterkoden, og fotos/PDF'er, der sendes til genkendelse, slettes bagefter. Noder er ophavsretligt beskyttede – brug kun stemmer, som du eller orkestret har rettighederne til.</p>
+  </div>
+</section>
+
+<section id="om">
+  <div class="wrap">
+    <h2>Om OnCue</h2>
+    <p class="note">OnCue er lavet af <a href="https://www.linkedin.com/in/henrikjkoch/">KOCH Engineering, Henrik J. Koch, Denmark</a> til musikere i harmoni- og byorkestre. Kildekoden ligger frit på <a href="https://github.com/KOCH-Engineering/oncue">GitHub</a>.</p>
+    <h3>Tredjepart og licenser</h3>
+    <ul class="note lic">
+      <li><a href="https://github.com/liebharc/homr">homr</a> – optisk nodegenkendelse (AGPL-3.0)</li>
+      <li><a href="https://opensheetmusicdisplay.org/">OpenSheetMusicDisplay</a> – visning af noder (BSD-3-Clause)</li>
+      <li>MusyngKite General MIDI-soundfont via <a href="https://github.com/gleitz/midi-js-soundfonts">midi-js-soundfonts</a> – instrumentlyde (CC BY-SA 3.0, omkodet til OnCue)</li>
+      <li><a href="https://fastapi.tiangolo.com/">FastAPI</a> (MIT), <a href="https://www.uvicorn.org/">Uvicorn</a> (BSD-3-Clause) og <a href="https://github.com/Kludex/python-multipart">python-multipart</a> (Apache-2.0) – server</li>
+      <li><a href="https://github.com/pypdfium2-team/pypdfium2">pypdfium2</a> (Apache-2.0 / BSD-3-Clause) og <a href="https://python-pillow.org/">Pillow</a> (MIT-CMU) – PDF og billeder</li>
+      <li>Demosangen "Jingle Bells" (James Lord Pierpont, 1857) er fri af ophavsret; arrangementet er OnCues eget.</li>
+    </ul>
   </div>
 </section>
 

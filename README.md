@@ -129,6 +129,7 @@ OnCue læser kun filen og skriver aldrig noget tilbage til Box. OMR-serveren sle
 - Noder er ophavsretligt beskyttede. Læg kun stemmer i orkestrets lager, som orkestret har rettighederne til, og del kun orkesterkoden med medlemmerne.
 
 ## Tredjepart
-- [homr](https://github.com/liebharc/homr) – optisk nodegenkendelse
-- [OpenSheetMusicDisplay](https://opensheetmusicdisplay.org/) – nodevisning
-- Instrumentlyde (trompet, fløjte, klarinet, altsax, tenorsax, horn, basun) fra MusyngKite General MIDI-soundfont via [midi-js-soundfonts](https://github.com/gleitz/midi-js-soundfonts)
+- [homr](https://github.com/liebharc/homr) – optisk nodegenkendelse (AGPL-3.0)
+- [OpenSheetMusicDisplay](https://opensheetmusicdisplay.org/) – nodevisning (BSD-3-Clause)
+- Instrumentlyde (trompet, fløjte, klarinet, altsax, tenorsax, horn, basun) fra MusyngKite General MIDI-soundfont via [midi-js-soundfonts](https://github.com/gleitz/midi-js-soundfonts) (CC BY-SA 3.0, omkodet)
+- FastAPI (MIT), Uvicorn (BSD-3-Clause), python-multipart (Apache-2.0), pypdfium2 (Apache-2.0/BSD-3-Clause), Pillow (MIT-CMU)
