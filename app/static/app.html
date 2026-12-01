@@ -633,8 +633,9 @@ function barAt(cx,cy){ const svg=document.querySelector('#score svg'); if(!svg||
 function boxAt(id,b,cls){ let e=document.getElementById(id); if(!b){ if(e) e.hidden=true; return; }
   if(!e){ e=document.createElement('div'); e.id=id; e.className=cls; document.body.appendChild(e); }
   Object.assign(e.style,{left:b.left+'px',top:b.top+'px',width:b.width+'px',height:b.height+'px'}); e.hidden=false; }
-document.getElementById('score').addEventListener('mousemove',e=>{ if(Date.now()-touchT<1500) return; const b=barAt(e.clientX,e.clientY); boxAt('barHover',b&&M(b.num)?b:null,'barbox hov'); });
-document.getElementById('score').addEventListener('mouseleave',()=>boxAt('barHover',null));
+let lastMouse=null; addEventListener('scroll',()=>{ const h=document.getElementById('barHover'); if(!h||h.hidden||!lastMouse) return; const b=barAt(lastMouse[0],lastMouse[1]); boxAt('barHover',b&&M(b.num)?b:null,'barbox hov'); },{passive:true});
+document.getElementById('score').addEventListener('mousemove',e=>{ if(Date.now()-touchT<1500) return; lastMouse=[e.clientX,e.clientY]; const b=barAt(e.clientX,e.clientY); boxAt('barHover',b&&M(b.num)?b:null,'barbox hov'); });
+document.getElementById('score').addEventListener('mouseleave',()=>{ lastMouse=null; boxAt('barHover',null); });
 let touchT=0; document.getElementById('score').addEventListener('touchstart',()=>{ touchT=Date.now(); boxAt('barHover',null); },{passive:true});
 addEventListener('resize',()=>{ boxAt('barHover',null); boxAt('barPick',null); });
 function showStartBtn(n){ const f=document.getElementById('fstart'); if(n==null){ f.hidden=true; return; } f.textContent='▶ Spil fra takt '+n; f.hidden=false; }
