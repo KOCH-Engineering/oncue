@@ -8,8 +8,8 @@ KOCH Engineering, Henrik J. Koch, Denmark
 """
 import os, re, io, uuid, time, shutil, threading, queue, subprocess, tempfile
 import xml.etree.ElementTree as ET
-from fastapi import FastAPI, UploadFile, File, Form, Header, HTTPException
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi import FastAPI, UploadFile, File, Form, Header, HTTPException, Body
+from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 ACCESS_CODE = os.environ.get("ACCESS_CODE", "").strip()
@@ -237,6 +237,91 @@ async def convert(files: list[UploadFile] = File(...), title: str = Form(""), pa
                      "uploads": ups, "title": title.strip(), "part": part.strip(), "tempo": t}
     work.put(jid)
     return {"id": jid, "ahead": work.qsize() - 1}
+
+
+def _direct_link(u: str) -> list[str]:
+    """Turn a share link from Box / Dropbox / Google Drive / OneDrive into URLs that return the file itself."""
+    m = re.match(r"https://([\w.-]*box\.com)/s/([A-Za-z0-9]+)", u)
+    if m:  # Box shared link -> static download link (works for links open to "people with the link")
+        return list(dict.fromkeys([f"https://{m.group(1)}/shared/static/{m.group(2)}", f"https://app.box.com/shared/static/{m.group(2)}"]))
+    if "dropbox.com" in u:
+        return [re.sub(r"([?&])dl=0", r"\1dl=1", u) if "dl=0" in u else u + ("&" if "?" in u else "?") + "dl=1"]
+    m = re.search(r"drive\.google\.com/(?:file/d/|open\?id=|uc\?id=)([\w-]+)", u)
+    if m:
+        return [f"https://drive.google.com/uc?export=download&id={m.group(1)}"]
+    if "1drv.ms" in u or "onedrive.live.com" in u:
+        return [u + ("&" if "?" in u else "?") + "download=1", u]
+    return [u]
+
+
+def _public_host(host: str) -> bool:
+    import socket, ipaddress
+    try:
+        for fam, _, _, _, sa in socket.getaddrinfo(host, 443):
+            ip = ipaddress.ip_address(sa[0])
+            if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved or ip.is_multicast:
+                return False
+        return True
+    except Exception:
+        return False
+
+
+@app.post("/api/fetch")
+def fetch_url(body: dict = Body(...), x_access_code: str | None = Header(None)):
+    """Download a PDF/image from a share link (Box, Dropbox, Google Drive, OneDrive or a plain https URL)."""
+    import urllib.request, urllib.parse
+    check_code(x_access_code)
+    url = str(body.get("url", "")).strip()
+    if not url.startswith("https://"):
+        raise HTTPException(400, "Linket skal starte med https://")
+    last = "ukendt fejl"
+    for cand in _direct_link(url):
+        try:
+            req = urllib.request.Request(cand, headers={"User-Agent": "Mozilla/5.0 OnCue"})
+            # follow redirects ourselves, so every hop is checked against private addresses
+            for _ in range(8):
+                host = urllib.parse.urlparse(req.full_url).hostname or ""
+                if not _public_host(host):
+                    raise HTTPException(400, "Linket peger ikke på en offentlig adresse")
+                class NoRedirect(urllib.request.HTTPRedirectHandler):
+                    def redirect_request(self, *a, **k): return None
+                try:
+                    r = urllib.request.build_opener(NoRedirect).open(req, timeout=20)
+                except urllib.error.HTTPError as e:
+                    if e.code in (301, 302, 303, 307, 308) and e.headers.get("Location"):
+                        req = urllib.request.Request(urllib.parse.urljoin(req.full_url, e.headers["Location"]),
+                                                     headers={"User-Agent": "Mozilla/5.0 OnCue"})
+                        continue
+                    raise
+                break
+            else:
+                raise HTTPException(400, "For mange omdirigeringer")
+            data = r.read(40 * 1024 * 1024 + 1)
+            if len(data) > 40 * 1024 * 1024:
+                raise HTTPException(413, "Filen er større end 40 MB")
+            ctype = (r.headers.get("Content-Type") or "").split(";")[0].strip().lower()
+            if data[:4] == b"%PDF":
+                ctype, ext = "application/pdf", ".pdf"
+            elif data[:3] == b"\xff\xd8\xff":
+                ctype, ext = "image/jpeg", ".jpg"
+            elif data[:8] == b"\x89PNG\r\n\x1a\n":
+                ctype, ext = "image/png", ".png"
+            else:
+                last = "linket gav ikke en PDF eller et billede (er det delt med 'alle med linket'?)"
+                continue
+            name = urllib.parse.unquote(os.path.basename(urllib.parse.urlparse(r.geturl()).path)) or "fil"
+            cd = r.headers.get("Content-Disposition") or ""
+            m = re.search(r"filename\*?=(?:UTF-8'')?\"?([^\";]+)", cd)
+            if m:
+                name = urllib.parse.unquote(m.group(1))
+            if not name.lower().endswith(ext):
+                name = re.sub(r"\.[A-Za-z0-9]{1,5}$", "", name) + ext
+            return Response(data, media_type=ctype, headers={"X-Filename": urllib.parse.quote(name)})
+        except HTTPException:
+            raise
+        except Exception as e:
+            last = str(e)
+    raise HTTPException(400, "Kunne ikke hente filen: " + last)
 
 
 @app.get("/api/jobs/{jid}")

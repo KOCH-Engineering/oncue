@@ -33,6 +33,20 @@ input[type=number]{width:64px}
 #pauses .chip input{display:none}
 .panel{margin:12px;padding:12px 16px;background:#fff;border:1px solid #e5e0d8;border-radius:12px}
 .panel h2{font-size:17px;margin:4px 0 8px}.small{font-size:14px;color:var(--muted)}
+.srcs{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:10px 0}
+.srcbtn{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;padding:12px 8px;border:1px solid #cfd8ea;border-radius:12px;background:#f3f7ff;cursor:pointer;font-size:26px;text-align:center}
+.srcbtn b{font-size:15px}.srcbtn span{font-size:12px;color:var(--muted)}
+.srcbtn input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}
+.urlrow{display:flex;gap:8px;margin:8px 0}.urlrow input{flex:1;min-width:0}
+.drop{border:2px dashed #cfd8ea;border-radius:12px;padding:10px;text-align:center;color:var(--muted);font-size:14px;margin:8px 0}
+.drop.on{border-color:var(--acc);background:#eef4ff}
+@media (hover:none){.drop{display:none}}
+.thumbs{display:flex;flex-wrap:wrap;gap:10px;margin:8px 0}
+.thumb{width:104px;border:1px solid #ddd;border-radius:8px;background:#fafafa;padding:4px;font-size:11px;text-align:center}
+.thumb .pv{height:120px;display:flex;align-items:center;justify-content:center;overflow:hidden;font-size:40px;background:#fff;border-radius:4px}
+.thumb img{max-width:100%;max-height:120px}
+.thumb .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:3px 0}
+.thumb button{padding:2px 7px;font-size:13px;margin:0 1px}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin:10px 0}
 label.blk{flex-direction:column;align-items:stretch}
 .panel input:not([type=checkbox]),.panel select{font-size:16px;padding:8px;border-radius:8px;border:1px solid #d6cfc4}
@@ -79,7 +93,7 @@ header.folded #settings{display:none}
   <label><input type="checkbox" id="meOnly"> Vis kun mit instrument</label>
   <label>Sang <select id="song"></select></label>
   <button id="btnLib">📚 Orkestrets lager</button>
-  <button id="btnImport">📷 Ny sang</button>
+  <button id="btnImport">📥 Importér</button>
   <button id="btnEdit">✏️ Ret</button>
   <button id="btnInfo">ⓘ</button>
   <input type="file" id="file" multiple accept=".musicxml,.xml,application/vnd.recordare.musicxml+xml" style="display:none">
@@ -103,9 +117,16 @@ header.folded #settings{display:none}
   <div id="pbar" hidden><div id="pfill"></div><span id="ptxt"></span></div>
 </header>
 <section id="imp" class="panel" hidden>
-  <h2>Ny sang fra foto eller PDF</h2>
-  <p class="small">Tag et foto af hver side, eller vælg en PDF. Flere sider bliver sat sammen til ét nummer. Genkendelsen tager typisk 1–3 minutter pr. side.</p>
-  <label class="blk">Fotos / PDF <input type="file" id="impFiles" multiple accept="image/*,application/pdf"></label>
+  <h2>📥 Importér noder</h2>
+  <p class="small">Vælg siderne til ét nummer – fra kamera, fotos, PDF eller et delingslink. Flere sider sættes sammen i den rækkefølge, de står herunder. Genkendelsen tager typisk 1–3 minutter pr. side.</p>
+  <div class="srcs">
+    <label class="srcbtn">📷<b>Tag foto</b><span>med kameraet</span><input type="file" id="impCam" accept="image/*" capture="environment"></label>
+    <label class="srcbtn">🖼️<b>Fotos</b><span>billeder og skærmbilleder</span><input type="file" id="impPics" accept="image/*" multiple></label>
+    <label class="srcbtn">📄<b>PDF / filer</b><span>PC, Filer-appen, Box, iCloud</span><input type="file" id="impFiles" accept="application/pdf,image/*" multiple></label>
+  </div>
+  <div class="urlrow"><input id="impUrl" inputmode="url" autocomplete="off" placeholder="🔗 Delingslink fra Box, Dropbox, Google Drive eller OneDrive"><button id="impUrlGo">Hent</button></div>
+  <div id="impDrop" class="drop">Træk filer hertil – eller indsæt et skærmbillede med Ctrl+V</div>
+  <div id="impList" class="thumbs"></div>
   <div class="grid"><label class="blk">Titel <input id="impTitle" placeholder="f.eks. Ox and Donkey Blues"></label>
   <label class="blk">Instrument <select id="impInstr"></select></label>
   <label class="blk">Stemme <select id="impVoice"></select></label>
@@ -137,7 +158,7 @@ header.folded #settings{display:none}
   <details><summary class="small">Del sangen med en anden bruger (admin)</summary>
     <div class="grid"><label class="blk">Admin-kode <input id="adminCode" type="password" autocomplete="off"></label></div>
     <p><button id="shareMake">Lav delingskode</button> <span id="shareMakeSt" class="small"></span></p>
-    <p class="small">Koden virker i 7 dage. Modtageren skriver den under 📷 Ny sang → Hent en delt sang.</p>
+    <p class="small">Koden virker i 7 dage. Modtageren skriver den under 📥 Importér → Hent en delt sang.</p>
   </details>
 </section>
 <p id="edHint" class="hint" hidden>✏️ Ret-tilstand: tryk på en takt for at rette pauselængde, taktart, optakt eller slette/indsætte takter. Sammenlign takttallene med kasserne på dit ark.<br><span id="edSus"></span></p>
@@ -575,8 +596,40 @@ function code(){ try{ return localStorage.getItem('na_code')||''; }catch(e){ ret
 function setStatus(t,err){ const el=$('impStatus'); el.textContent=t; el.style.color=err?'#b00020':'inherit'; }
 $('btnImport').onclick=()=>{ $('imp').hidden=!$('imp').hidden; $('code').value=code(); };
 $('btnMusicXml').onclick=()=>$('file').click();
+// ---- import sources: camera, photos, files, share link, drag & drop, paste
+let PAGES=[];
+function addPages(list){ for(const f of list){ if(!f) continue; if(!/^image\/|pdf$/.test(f.type)&&!/\.(pdf|jpe?g|png|heic|webp)$/i.test(f.name)) { setStatus('⚠️ '+f.name+' er hverken et billede eller en PDF',true); continue; }
+    PAGES.push({f,url:f.type.startsWith('image/')?URL.createObjectURL(f):null}); }
+  if(!$('impTitle').value&&PAGES.length) $('impTitle').value=PAGES[0].f.name.replace(/\.[^.]+$/,'').replace(/[_-]+/g,' ').replace(/^(IMG|Screenshot|Skærmbillede|image)\b.*$/i,'').trim();
+  drawPages(); }
+function drawPages(){ const L=$('impList'); L.innerHTML='';
+  PAGES.forEach((p,i)=>{ const d=document.createElement('div'); d.className='thumb';
+    d.innerHTML='<div class="pv">'+(p.url?'<img alt="">':'📄')+'</div><div class="nm"></div><button title="Flyt frem">◀</button><button title="Fjern">✕</button><button title="Flyt tilbage">▶</button>';
+    if(p.url) d.querySelector('img').src=p.url; d.querySelector('.nm').textContent=(i+1)+'. '+p.f.name;
+    const [l,x,r]=d.querySelectorAll('button');
+    l.onclick=()=>{ if(i){ [PAGES[i-1],PAGES[i]]=[PAGES[i],PAGES[i-1]]; drawPages(); } };
+    r.onclick=()=>{ if(i<PAGES.length-1){ [PAGES[i+1],PAGES[i]]=[PAGES[i],PAGES[i+1]]; drawPages(); } };
+    x.onclick=()=>{ if(p.url) URL.revokeObjectURL(p.url); PAGES.splice(i,1); drawPages(); };
+    L.appendChild(d); }); }
+for(const id of ['impCam','impPics','impFiles']) $(id).addEventListener('change',e=>{ addPages([...e.target.files]); e.target.value=''; });
+$('impUrlGo').onclick=async()=>{ const u=$('impUrl').value.trim(); if(!u) return;
+  try{ localStorage.setItem('na_code',$('code').value.trim()); }catch(e){}
+  setStatus('Henter fra link…'); $('impUrlGo').disabled=true;
+  try{ const r=await fetch('api/fetch',{method:'POST',headers:{'Content-Type':'application/json','X-Access-Code':$('code').value.trim()},body:JSON.stringify({url:u})});
+    if(!r.ok) throw new Error((await r.json().catch(()=>({detail:r.statusText}))).detail);
+    const b=await r.blob(), name=decodeURIComponent(r.headers.get('X-Filename')||'fil');
+    addPages([new File([b],name,{type:b.type})]); $('impUrl').value=''; setStatus('✅ Hentet: '+name); }
+  catch(e){ setStatus('⚠️ '+e.message+(/kode/i.test(e.message)?'':' – tjek at linket er delt med "alle med linket", og at orkesterkoden er udfyldt.'),true); }
+  $('impUrlGo').disabled=false; };
+$('impUrl').addEventListener('keydown',e=>{ if(e.key==='Enter') $('impUrlGo').click(); });
+{ const dz=$('impDrop');
+  dz.addEventListener('dragover',e=>{ e.preventDefault(); dz.classList.add('on'); });
+  dz.addEventListener('dragleave',()=>dz.classList.remove('on'));
+  dz.addEventListener('drop',e=>{ e.preventDefault(); dz.classList.remove('on'); addPages([...e.dataTransfer.files]); }); }
+document.addEventListener('paste',e=>{ if($('imp').hidden) return; const fs=[...(e.clipboardData?.items||[])].filter(i=>i.kind==='file').map(i=>i.getAsFile());
+  if(!fs.length) return; e.preventDefault(); addPages(fs.map((f,i)=>new File([f],'Skærmbillede '+(PAGES.length+i+1)+'.png',{type:f.type||'image/png'}))); });
 $('impGo').onclick=async()=>{
-  const files=[...$('impFiles').files]; if(!files.length) return setStatus('Vælg et eller flere fotos eller en PDF.',true);
+  const files=PAGES.map(p=>p.f); if(!files.length) return setStatus('Vælg mindst én side: foto, PDF eller et link.',true);
   try{ localStorage.setItem('na_code',$('code').value.trim()); }catch(e){}
   const fd=new FormData(); files.forEach(f=>fd.append('files',f,f.name));
   fd.append('title',$('impTitle').value); fd.append('part',(vVal($('impVoice'))?vVal($('impVoice'))+' ':'')+$('impInstr').value); fd.append('tempo',$('impTempo').value);
@@ -598,6 +651,7 @@ $('impGo').onclick=async()=>{
         await DB.put(s); await refreshLib(s.id); await openSong(s.id);
         const notes=(j.info&&j.info.notes||[]).join(' · ');
         setStatus('✅ Færdig. Tjek takttallene mod arket, og ret med ✏️ hvis noget ikke passer.'+(notes?' ('+notes+')':''));
+        PAGES.forEach(p=>p.url&&URL.revokeObjectURL(p.url)); PAGES=[]; drawPages();
         $('imp').hidden=true; setEdit(true); break; }
     }
   }catch(e){ setStatus('⚠️ '+e.message,true); }

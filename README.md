@@ -66,9 +66,9 @@ Med HTTPS virker appen også offline og kan bruges hjemmefra af hele orkestret.
 2. Læg den på hjemmeskærmen:
    - iPhone/iPad (Safari): **Del** → **Føj til hjemmeskærm** → **Tilføj**
    - Android (Chrome): **⋮** øverst til højre → **Føj til startskærm** (eller **Installer app**) → **Installer**
-3. **📷 Ny sang** → vælg fotos eller en PDF (også fra Box/iCloud via Filer) → udfyld titel og stemme → skriv orkesterkoden → **Genkend noder**. En side tager ca. ½–3 minutter på en Pi 5.
+3. **📥 Importér** → **Tag foto**, **Fotos** eller **PDF / filer** (også Box/iCloud via Filer), eller indsæt et delingslink fra Box, Dropbox, Google Drive eller OneDrive. På PC kan du også trække filer ind eller indsætte et skærmbillede med Ctrl+V. Sorter siderne med ◀ ▶ → udfyld titel og stemme → skriv orkesterkoden → **Genkend noder**. En side tager ca. ½–3 minutter på en Pi 5.
 4. **✏️ Ret** → tryk på en takt for at rette pauselængde, taktart, optakt, eller indsætte/slette takter. Takter, hvor længden ikke passer, bliver listet øverst.
-5. Færdige MusicXML-filer: **📷 Ny sang** → **Åbn MusicXML-fil i stedet**.
+5. Færdige MusicXML-filer: **📥 Importér** → **Åbn MusicXML-fil i stedet**.
 6. **Mit instrument og min stemme**: ⚙️ → **Mit instrument** og **Min stemme** (f.eks. Trompet, 3.). Biblioteket viser dit instrument først, dine stemmer får ★, og nye sange får instrument, stemme og stemning automatisk. **Vis kun mit instrument** skjuler resten.
 
 ### Biblioteket
@@ -93,7 +93,7 @@ Lageret ligger i volumen `oncue-data` og overlever opdateringer. Noder er ophavs
 1. Åbn sangen → **ⓘ** → **Del sangen med en anden bruger (admin)**.
 2. Skriv admin-koden, og tryk **Lav delingskode**.
 3. Giv koden (f.eks. `K7Q2MX`) til modtageren.
-4. Modtageren: **📷 Ny sang** → **Hent en delt sang** → skriv koden og orkesterkoden → **Hent sang**.
+4. Modtageren: **📥 Importér** → **Hent en delt sang** → skriv koden og orkesterkoden → **Hent sang**.
 
 Koden virker i 7 dage.
 
@@ -107,7 +107,8 @@ OnCue læser kun filen og skriver aldrig noget tilbage til Box. OMR-serveren sle
 
 **Hent en PDF ind i OnCue:**
 1. Åbn OnCue: `http://<Pi-IP>:8090`
-2. Tryk **📷 Ny sang** → feltet **Fotos / PDF** → **Vælg fil** / **Gennemse**.
+2. Tryk **📥 Importér** → **PDF / filer**.
+   - Eller: i Box, tryk **Del** → **Kopiér link** (delt med "Alle med linket"), og indsæt linket i feltet **🔗 Delingslink** i OnCue → **Hent**.
 3. Vælg **Box** under **Placeringer**, og find PDF'en med din stemme.
 4. Udfyld titel og stemme, skriv orkesterkoden, og tryk **Genkend noder**.
 
