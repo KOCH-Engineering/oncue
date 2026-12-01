@@ -509,7 +509,7 @@ function tick(t0,hi){ const o=ac.createOscillator(), g=ac.createGain(); o.freque
 function playIcon(on){ const b=document.getElementById('play'); if(b) b.innerHTML=on?'⏸︎<span class="lbl"> Pause</span>':'▶︎<span class="lbl"> '+(pausedAt?'Fortsæt':'Afspil')+'</span>'; }
 let pausedAt=null;
 function stop(){ playing=false; timers.forEach(clearTimeout); timers=[]; if(master){master.disconnect(); if(clickBus) clickBus.disconnect(); mkMaster();} playIcon(false); beatsOff(); const fs=document.getElementById('fskip'); if(fs) fs.hidden=true; }
-async function play(startAt,noCount,quick){
+async function play(startAt,noCount,quick,atBeat){
   stop(); ctx(); playing=true; pausedAt=null; playIcon(true); showStartBtn(null); boxAt('barPick',null);
   const sc=document.getElementById('snd').value, useS=sc!=='syn';
   if(useS){ pos.textContent='♪…';
@@ -519,7 +519,7 @@ async function play(startAt,noCount,quick){
     catch(e){ curBuf={}; sndInfo.textContent='⚠️ '+SND_NAME[sc]+'-lyd kunne ikke hentes ('+e.message+') – spiller syntetisk'; }
     if(!playing) return; }
   const voice=useS?trumpet:horn;
-  const bpm=+tempo.value, spq=60/bpm, tr=+document.getElementById('tr').value;
+  const bpm=+tempo.value, spq=60/bpm, tr=+document.getElementById('tr').value; tempo.dataset.playing=bpm;
   const a=Math.max(S.first,+(startAt??from.value)), b=Math.min(S.last,Math.max(a,+to.value));
   // selected pause series collapse to their last bar (as lead-in)
   const list=[]; for(let k=a;k<=b;k++){ if(skipped(k) && k!==a) continue; list.push(M(k)); }
@@ -531,15 +531,18 @@ async function play(startAt,noCount,quick){
     return b+(f<0.5? f*4/3 : 2/3+(f-0.5)*2/3); };
   const off={}; let acc=0; for(const m of list){ if(short(m)){ off[m.num]=acc-(m.beats-m.bq); acc+=m.bq; } else { off[m.num]=acc; acc+=m.beats; } }
   let t0=ac.currentTime+0.15;
+  // resume mid-bar (e.g. after a tempo change): the bar 'started' atBeat beats ago; nothing before now is played
+  if(atBeat>0){ noCount=true; t0=ac.currentTime+0.05-atBeat*spq; }
+  const fut=t=>t>=ac.currentTime+0.02, tk=(t,a)=>{ if(fut(t)) tick(t,a); };
   if(!noCount&&document.getElementById('count').checked){ const f0=list[0]; for(let i=0;i<f0.nb;i++) tick(t0+i*f0.bq*spq,i===0); t0+=f0.nb*f0.bq*spq; }
   const cues=document.getElementById('cues').checked;
   for(const n of S.notes){ if(!(n.m in off)) continue; if((n.cue||n.grace)&&!cues) continue; const m=M(n.m);
     let d=n.dur; if(n.m===b) d=Math.min(d,m.start+m.beats-n.t);
     const Wm=(S.swingSections&&!m.sw)?(x=>x):W; const q0=n.t-m.start, q=off[n.m]+Wm(q0), dq=Wm(q0+d)-Wm(q0);
-    const st=t0+q*spq; if(n.cue) cueVoice(n.midi+tr,st,dq*spq); else voice(n.midi+tr,st,dq*spq,n.acc);
+    const st=t0+q*spq; if(!fut(st)) continue; if(n.cue) cueVoice(n.midi+tr,st,dq*spq); else voice(n.midi+tr,st,dq*spq,n.acc);
     timers.push(setTimeout(()=>cursorTo(n.t),(st-ac.currentTime)*1000)); }
   const clk=document.getElementById('click').value;
-  mt=list.map(m=>{ const sh=short(m); const t1=t0+(off[m.num]+(sh?m.beats-m.bq:0))*spq; return {num:m.num,t1,t2:t1+(sh?m.bq:m.beats)*spq}; });
+  mt=list.map(m=>{ const sh=short(m); const t1=t0+(off[m.num]+(sh?m.beats-m.bq:0))*spq; return {num:m.num,t1,t2:t1+(sh?m.bq:m.beats)*spq,sh}; });
   const bl=document.getElementById('blink').value;
   if(bl!=='off') for(const m of list){ if(short(m)) continue; for(let i=0;i<m.nb;i++){
       const st=t0+(off[m.num]+i*m.bq)*spq, nb=m.nb; timers.push(setTimeout(()=>beatLight(i,nb,m.num),Math.max(0,(st-ac.currentTime)*1000))); } }
@@ -551,8 +554,8 @@ async function play(startAt,noCount,quick){
   const sounding=q=>S.notes.some(n=>n.t<=q+1e-6&&q<n.t+n.dur-1e-6);
   for(const m of list){ const st=t0+off[m.num]*spq, sh=short(m);
     timers.push(setTimeout(()=>{curM=m.num; pos.textContent='Takt '+m.num; markNext(); markPage(pageOf(m.num));},Math.max(0,(st+(sh?(m.beats-m.bq)*spq:0)-ac.currentTime)*1000)));
-    if(sh) tick(st+(m.beats-m.bq)*spq,false); // one cue click before the entry
-    else if(clk!=='off') for(let i=0;i<m.nb;i++){ if(clk==='rest'&&sounding(m.start+i*m.bq)) continue; tick(st+i*m.bq*spq,i===0); } }
+    if(sh) tk(st+(m.beats-m.bq)*spq,false); // one cue click before the entry
+    else if(clk!=='off') for(let i=0;i<m.nb;i++){ if(clk==='rest'&&sounding(m.start+i*m.bq)) continue; tk(st+i*m.bq*spq,i===0); } }
   timers.push(setTimeout(()=>{ if(loop.checked&&playing) play(); else {playing=false; pausedAt=null; playIcon(false); pos.textContent='Færdig';} },(t0-ac.currentTime+acc*spq)*1000+50));
 }
 let curM=0, segs=[], raf=0, mt=[];
@@ -633,7 +636,12 @@ document.getElementById('score').addEventListener('click',e=>{ try{
  }catch(err){} });
 // settings that change the sound or timing take effect at once: restart from the current bar
 for(const id of ['snd','tr','swing','click','cues','blink']) document.getElementById(id).addEventListener('change',()=>{ if(playing) play(Math.max(S.first,curM),true); });
-document.getElementById('tempo').addEventListener('change',()=>{ if(playing) play(Math.max(S.first,curM),true); });
+function nowPos(){ const t=ac?ac.currentTime:0, e=mt.find(x=>t>=x.t1&&t<x.t2); if(!e) return null;
+  const spq=60/(+tempo.dataset.playing||+tempo.value); return {num:e.num,beat:(t-e.t1)/spq+(e.sh?M(e.num).beats-M(e.num).bq:0)}; }
+// tempo change while playing: carry on from the exact beat, just faster/slower
+let tempoT=0;
+const tempoApply=()=>{ if(!playing) return; const p=nowPos(); if(!p) return play(Math.max(S.first,curM),true); play(p.num,true,false,p.beat); };
+document.getElementById('tempo').addEventListener('input',()=>{ clearTimeout(tempoT); tempoT=setTimeout(tempoApply,250); });
 document.getElementById('fing').onchange=()=>renderScore();
 const setHH=()=>document.documentElement.style.setProperty('--hh',document.querySelector('header').offsetHeight+'px'); setHH(); addEventListener('resize',setHH);
 document.getElementById('next').onclick=nextEntry; document.getElementById('next').disabled=false;
