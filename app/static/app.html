@@ -28,8 +28,8 @@ body:not(.is-playing) #pbar[hidden]{display:none!important}
 .librow{display:flex;align-items:center;gap:8px;padding:4px 0;flex-wrap:wrap}
 .librow span{flex:1 1 180px}
 .librow button{padding:5px 10px;font-size:14px}
-#pauses{margin:10px 12px 0;display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:14px}
-#pauses .chip{display:flex;align-items:center;gap:6px;padding:6px 10px;border:1px solid #d6cfc4;border-radius:20px;background:#fff;cursor:pointer;user-select:none}
+#pauses{margin:8px 0 0;padding:0 12px 4px;display:flex;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;gap:6px;align-items:center;font-size:14px}#pauses::-webkit-scrollbar{display:none}#pauses>*{flex:none}
+#pauses .chip{display:flex;align-items:center;gap:6px;padding:4px 10px;white-space:nowrap;border:1px solid #d6cfc4;border-radius:20px;background:#fff;cursor:pointer;user-select:none}
 #pauses .chip.on{background:#dbe8fb;border-color:var(--acc)}
 #pauses .chip input{display:none}
 [hidden]{display:none!important}
@@ -161,6 +161,11 @@ body.on-page .pghd{position:sticky;top:0;z-index:6;background:#fff;padding-top:6
 #impGo{width:100%;height:52px;font-size:18px;font-weight:650;border-radius:12px}
 #toast{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translate(-50%,20px);background:#1d1b18;color:#fff;padding:12px 18px;border-radius:12px;font-size:15px;box-shadow:0 8px 24px rgba(0,0,0,.25);opacity:0;pointer-events:none;transition:all .25s;z-index:60;max-width:calc(100vw - 32px)}
 #toast.on{opacity:1;transform:translate(-50%,0)}
+#impProg{position:relative;height:26px;border-radius:13px;background:#e3ecf9;overflow:hidden;margin:10px 0 4px}#impProg div{position:absolute;inset:0 auto 0 0;background:var(--acc);transition:width .8s;border-radius:13px}#impProg span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;color:#123}
+.edbar{position:sticky;top:var(--hh,100px);z-index:4;padding:8px 12px!important;display:flex;flex-direction:column;gap:6px}
+.edrow1{display:flex;align-items:center;gap:10px}.edrow1 .small{flex:1;min-width:0}.edrow1 button{height:36px;padding:0 14px}
+#edSus{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.sustxt{flex:1;min-width:150px;font-size:14px}
+.susnav{display:flex;gap:4px}.susnav button{height:36px;min-width:36px;padding:0 10px;font-size:15px}.suscur{font-weight:600}
 /* ---- new top: icons, chip, avatar, menus */
 .ico{display:block}
 header .bar button{display:inline-flex;align-items:center;justify-content:center;min-width:44px;height:44px;padding:0 10px}
@@ -291,6 +296,7 @@ header .bar button{display:inline-flex;align-items:center;justify-content:center
   </details>
   <div id="codeRow" class="grid" hidden><label class="blk">Orkesterkode (fra dirigenten eller bestyrelsen) <input id="code" autocomplete="off"></label></div>
   <p class="gorow"><button id="impGo" class="primary">Scan</button> <button id="btnMusicXml">Åbn MusicXML-fil i stedet</button></p>
+  <div id="impProg" hidden><div></div><span></span></div>
   <p id="impStatus" class="small"></p>
   <div id="impShare">
   <h2 style="margin-top:18px">Hent en delt sang</h2>
@@ -398,7 +404,7 @@ header .bar button{display:inline-flex;align-items:center;justify-content:center
     <p class="small">Koden virker i 7 dage. Modtageren skriver den under 📥 Importér → Hent en delt sang.</p>
   </details>
 </section>
-<p id="edHint" class="hint" hidden>✏️ Ret-tilstand: tryk på en takt for at rette pauselængde, taktart, optakt eller slette/indsætte takter. Sammenlign takttallene med kasserne på dit ark.<br><span id="edSus"></span></p>
+<div id="edHint" class="hint edbar" hidden><div class="edrow1"><b>✏️ Ret noder</b><span class="small">Tryk på en takt for at rette den</span><button id="edDone" class="primary">Færdig</button></div><div id="edSus"></div></div>
 <section id="ed" class="panel" hidden><h2 id="edTitle"></h2><div id="edBody"></div><p><button onclick="document.getElementById('ed').hidden=true">Luk</button></p></section>
 <div id="pauses"></div>
 <div id="welcomeNew" class="welcome" hidden style="margin:10px 12px">
@@ -1007,7 +1013,7 @@ $('tempo').addEventListener('change',()=>saveCur());
 
 // ================= import: photo/PDF -> OMR server -> library =================
 function code(){ let c=''; try{ c=localStorage.getItem('na_code')||''; }catch(e){} if(!c&&typeof UC!=='undefined'&&UC.get()) c='user:'+UC.get(); return c; }
-function setStatus(t,err){ const el=$('impStatus'); el.textContent=t; el.style.color=err?'#b00020':'inherit'; }
+function setStatus(t,err){ const el=$('impStatus'); el.textContent=t; el.style.color=err?'#b00020':'inherit'; if(err&&typeof impProg==='function') impProg(null); }
 // ---- fingering chart: generate a scale as MusicXML and show it with valve numbers
 const KEYS=[['C',0],['G',1],['D',2],['A',3],['E',4],['H',5],['F♯',6],['F',-1],['B♭',-2],['E♭',-3],['A♭',-4],['D♭',-5],['G♭',-6]];
 const LET='CDEFGAB', PC={C:0,D:2,E:4,F:5,G:7,A:9,B:11};
@@ -1175,6 +1181,7 @@ for(const id of ['impInstr','impVoice']) $(id).addEventListener('change',impSum)
 function impState(){ const has=PAGES.length>0; $('imp').classList.toggle('has-pages',has); $('codeRow').hidden=!!code(); if(!$('code').value) $('code').value=code(); }
 for(const id of ['impCam2','impPics2']) $(id).addEventListener('change',e=>{ dlog('import: '+e.target.files.length+' fil(er) mere'); addPages([...e.target.files]); e.target.value=''; });
 $('impReset').onclick=()=>{ PAGES.length=0; drawPages(); impState(); setStatus(''); };
+function impProg(p){ const e=$('impProg'); if(p==null){ e.hidden=true; return; } e.hidden=false; e.firstChild.style.width=Math.max(3,p)+'%'; e.lastChild.textContent=p+' %'; }
 // ---- import sources: camera, photos, files, share link, drag & drop, paste
 let PAGES=[];
 function addPages(list){ for(const f of list){ if(!f) continue; if(!/^image\/|pdf$/.test(f.type)&&!/\.(pdf|jpe?g|png|heic|webp)$/i.test(f.name)) { setStatus('⚠️ '+f.name+' er hverken et billede eller en PDF',true); continue; }
@@ -1283,7 +1290,8 @@ $('impGo').onclick=async()=>{
         setStatus('Serveren genstarter (måske en opdatering) – venter, genkendelsen fortsætter bagefter… ('+Math.round((Date.now()-t0)/1000)+' s)'); continue; }
       if(q.status===404) throw new Error('Serveren er blevet genstartet (måske en ny version af OnCue), så genkendelsen blev afbrudt. Dine sider er her stadig – tryk Scan igen.');
       if(!q.ok) throw new Error('Mistede forbindelsen til serveren ('+q.status+') – tryk Scan igen.');
-      const j=await q.json(); setStatus(j.msg+' ('+Math.round((Date.now()-t0)/1000)+' s)');
+      const j=await q.json(); const sec=Math.round((Date.now()-t0)/1000);
+      setStatus(j.msg+' · '+(sec>=60?Math.floor(sec/60)+' min '+(sec%60)+' s':sec+' s')); impProg(j.state==='running'||j.state==='queued'?(j.pct||0):null);
       if(j.state==='error') throw new Error(j.msg);
       if(j.state==='done'){
         const s={id:'s'+Date.now(),title:$('impTitle').value.trim(),instr:$('impInstr').value,voice:vVal($('impVoice')),part:(vVal($('impVoice'))?vVal($('impVoice'))+' ':'')+$('impInstr').value,xml:j.xml,created:Date.now(),
@@ -1302,14 +1310,20 @@ $('impGo').onclick=async()=>{
 // ================= editor: tap a bar to fix what OMR misread =================
 let editMode=false;
 function setEdit(on){ editMode=on; $('btnEdit').classList.toggle('primary',on); $('edHint').hidden=!on; if(!on) $('ed').hidden=true; showSuspects(); }
+let susI=0;
 function showSuspects(){ const box=$('edSus'); if(!box) return; box.innerHTML=''; const bad=S.measures.filter(m=>m.bad);
-  if(!bad.length){ box.textContent='Ingen takter med forkert længde fundet.'; return; }
-  const lab=document.createElement('button'); lab.className='foldbtn';
-  let shut=false; try{ shut=localStorage.getItem('na_sfold')==='1'; }catch(e){}
-  const setLab=()=>{ lab.textContent=(box.classList.contains('shut')?'▸ ':'▾ ')+'⚠️ Tjek '+bad.length+' takt'+(bad.length>1?'er':'')+' – længden passer ikke med taktarten'; };
-  box.classList.toggle('shut',shut); lab.onclick=()=>{ const f=!box.classList.contains('shut'); box.classList.toggle('shut',f); try{ localStorage.setItem('na_sfold',f?'1':'0'); }catch(e){} setLab(); };
-  setLab(); box.appendChild(lab); box.append(' ');
-  for(const m of bad){ const b=document.createElement('button'); b.textContent='T. '+m.num; b.style.margin='2px'; b.onclick=()=>{ cursorTo(m.start); openEditor(m.num); }; box.appendChild(b); } }
+  if(!bad.length){ box.innerHTML='<span class="small">✓ Alle takter har den rigtige længde.</span>'; return; }
+  susI=Math.min(susI,bad.length-1);
+  const go=d=>{ susI=(susI+d+bad.length)%bad.length; const m=bad[susI]; cursorTo(m.start); openEditor(m.num); draw(); };
+  const draw=()=>{ box.innerHTML=''; const t=document.createElement('span'); t.className='sustxt';
+    t.innerHTML='⚠️ <b>'+bad.length+'</b> takt'+(bad.length>1?'er':'')+' har forkert længde';
+    const nav=document.createElement('span'); nav.className='susnav';
+    const pv=document.createElement('button'); pv.setAttribute('aria-label','Forrige'); pv.textContent='‹'; pv.onclick=()=>go(-1);
+    const cur=document.createElement('button'); cur.className='suscur'; cur.textContent='T. '+bad[susI].num+'  ('+(susI+1)+'/'+bad.length+')'; cur.onclick=()=>go(0);
+    const nx=document.createElement('button'); nx.setAttribute('aria-label','Næste'); nx.textContent='›'; nx.onclick=()=>go(1);
+    nav.append(pv,cur,nx); box.append(t,nav); };
+  draw(); }
+$('edDone').onclick=()=>$('btnEdit').click();
 // shared parts (from the orchestra library or given by the admin) can only be changed by the admin;
 // a member can make their own copy and edit that – the original is never touched
 const ADM={ get(){ try{ return sessionStorage.getItem('oncue_admin')==='1'; }catch(e){ return false; } }, set(){ try{ sessionStorage.setItem('oncue_admin','1'); }catch(e){} } };

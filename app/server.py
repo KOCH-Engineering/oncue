@@ -332,6 +332,31 @@ def read_header(img_path: str) -> dict:
         return {}
 
 
+def _run_homr(img: str, cwd: str, job: dict, i: int, n: int) -> tuple[int, str]:
+    """Run homr on one page and turn its log into progress: 'Found 9 staffs' and
+    'Running TrOmr inference on staff image 3' → side i af n · nodelinje 3 af 9 (and a percentage)."""
+    pr = subprocess.Popen(["homr", img], cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1)
+    killer = threading.Timer(HOMR_TIMEOUT, pr.kill); killer.start()
+    tail, staffs, done = [], 0, 0
+    try:
+        for line in pr.stdout:
+            tail.append(line); tail[:] = tail[-40:]
+            m = re.search(r"Found (\d+) staffs", line)
+            if m:
+                staffs = int(m.group(1))
+            m = re.search(r"inference on staff image (\d+)", line)
+            if m and staffs:
+                done = min(staffs, int(m.group(1)) + 1)
+            if staffs:
+                frac = 0.2 + 0.8 * (done / staffs)   # finding the staves is roughly the first fifth of a page
+                job.update(msg=f"Side {i + 1} af {n} · nodelinje {max(done, 1)} af {staffs}",
+                           pct=min(99, round(100 * (i + frac) / n)), staff=done, staffs=staffs)
+        pr.wait()
+    finally:
+        killer.cancel()
+    return pr.returncode, "".join(tail)
+
+
 def run_job(jid: str):
     job = jobs[jid]
     d = job["dir"]
@@ -346,15 +371,18 @@ def run_job(jid: str):
         job["pages"] = len(pages)
         head = read_header(pages[0]) if pages else {}
         xmls = []
+        n = len(pages)
         for i, p in enumerate(pages):
-            job.update(state="running", page=i + 1, msg=f"Genkender side {i + 1} af {len(pages)}…")
-            r = subprocess.run(["homr", p], cwd=d, capture_output=True, text=True, timeout=HOMR_TIMEOUT)
+            job.update(state="running", page=i + 1, msg=f"Side {i + 1} af {n} · finder nodelinjerne…",
+                       pct=round(100 * i / n))
+            rc, out = _run_homr(p, d, job, i, n)
             x = os.path.splitext(p)[0] + ".musicxml"
-            if r.returncode < 0 or _stopping.is_set():
+            if rc < 0 or _stopping.is_set():
                 raise InterruptedError("stopped")
-            if r.returncode != 0 or not os.path.exists(x):
-                raise RuntimeError(f"OMR fejlede på side {i + 1}: " + (r.stderr or r.stdout)[-400:])
+            if rc != 0 or not os.path.exists(x):
+                raise RuntimeError(f"OMR fejlede på side {i + 1}: " + out[-400:])
             xmls.append(x)
+        job.update(msg="Sætter siderne sammen…", pct=99)
         tree = merge_pages(xmls)
         info = autofix(tree, job["title"] or head.get("title", ""), job["part"], job["tempo"])
         set_credits(tree, head.get("composer"), head.get("arranger"))
@@ -707,7 +735,7 @@ def job_status(jid: str, x_access_code: str | None = Header(None)):
     j = jobs.get(jid)
     if not j:
         raise HTTPException(404, "Ukendt job")
-    out = {k: j.get(k) for k in ("state", "msg", "page", "pages")}
+    out = {k: j.get(k) for k in ("state", "msg", "page", "pages", "pct", "staff", "staffs")}
     if j["state"] in ("done", "error"):
         out["xml"] = j.get("xml"); out["info"] = j.get("info")
         jobs.pop(jid, None)  # nothing is kept on the server once fetched
