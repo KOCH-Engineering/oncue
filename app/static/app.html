@@ -276,6 +276,10 @@ body.ed-open #score{padding-bottom:60vh}
 .edmore{border-top:1px solid #f0ebe3;padding-top:2px}.edmore>summary{cursor:pointer;list-style:none;padding:9px 0;font-size:13px;font-weight:600;color:var(--acc)}
 .edmore>summary::-webkit-details-marker{display:none}.edmore>summary::after{content:' ▾'}.edmore[open]>summary::after{content:' ▴'}
 body.ed-open #edHint{display:none!important}
+.ssedit{margin-left:auto!important;margin-right:4px;width:auto!important;font-size:15px!important;color:var(--acc)!important;text-decoration:none!important;font-weight:600}
+.sheethd .ssedit+button{margin-left:0}
+.ssdel{flex:none;border:0;background:#f3e3e1;color:#b3261e;font-weight:600;font-size:14px;height:34px;padding:0 12px;border-radius:9px}
+.ssdel.sure{background:#b3261e;color:#fff}
 /* ---- new top: icons, chip, avatar, menus */
 .ico{display:block}
 header .bar button{display:inline-flex;align-items:center;justify-content:center;min-width:44px;height:44px;padding:0 10px}
@@ -365,7 +369,7 @@ header .bar button{display:inline-flex;align-items:center;justify-content:center
 <div id="songSheet" hidden><div class="sheetbg"></div>
   <div class="sheet songs" role="dialog" aria-label="Vælg sang">
   <div class="grab"></div>
-  <div class="sheethd"><h2>Vælg sang</h2><button id="ssClose" aria-label="Luk"><svg class="ico" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
+  <div class="sheethd"><h2>Vælg sang</h2><button id="ssEdit" class="linkbtn ssedit">Rediger</button><button id="ssClose" aria-label="Luk"><svg class="ico" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
   <div class="sssearch"><input id="ssQ" type="search" placeholder="Søg" autocomplete="off"></div>
   <div id="ssList" class="sslist"></div>
   </div></div>
@@ -1691,7 +1695,7 @@ $('btnInfo').onclick=()=>{ const s=LIB.find(x=>x.id===curId); if(!s) return; dra
   $('infTitle').value=s.title||''; $('infInstr').value=instrOf(s); $('infVoice').value=voiceOf(s)||'—'; $('shareMakeSt').textContent=''; $('inf').hidden=!$('inf').hidden; };
 $('infSave').onclick=async()=>{ const s=LIB.find(x=>x.id===curId); if(!s) return; s.title=$('infTitle').value.trim(); const chg=s.instr!==$('infInstr').value; s.instr=$('infInstr').value; if(chg){ s.settings=Object.assign(s.settings||{},{tr:String(trOf(s)),snd:mySnd(s)}); $('tr').value=trOf(s); $('snd').value=mySnd(s); renderScore(); } s.voice=vVal($('infVoice')); s.part=(s.voice?s.voice+' ':'')+s.instr;
   await DB.put(s); await refreshLib(s.id); $('inf').hidden=true; };
-$('infDel').onclick=async()=>{ const s=LIB.find(x=>x.id===curId); if(!s) return; $('infDel').textContent==='Slet sangen'?($('infDel').textContent='Tryk igen for at slette'):(await DB.del(s.id), await refreshLib(), await openSong(''), $('inf').hidden=true, $('infDel').textContent='Slet sangen'); };
+$('infDel').onclick=async()=>{ const s=LIB.find(x=>x.id===curId); if(!s) return; $('infDel').textContent==='Slet sangen'?($('infDel').textContent='Tryk igen for at slette'):(await deleteSong(s.id), $('inf').hidden=true, $('infDel').textContent='Slet sangen'); };
 $('infExport').onclick=()=>{ const s=LIB.find(x=>x.id===curId); if(!s) return; const a=document.createElement('a');
   a.href=URL.createObjectURL(new Blob([s.xml],{type:'application/vnd.recordare.musicxml+xml'})); a.download=songLabel(s).replace(/[^\wæøåÆØÅ -]+/g,'')+'.musicxml'; a.click(); };
 
@@ -1885,18 +1889,30 @@ function songInfo(id,fallbackTitle,fallbackSub){ const s=LIB.find(x=>x.id===id);
   const arr=c.arranger?(/^arr/i.test(c.arranger)?c.arranger:'Arr. '+c.arranger):'';
   const part=voiceOf(s)?voiceOf(s)+' stemme':''; // the instrument is the group heading
   return {t:niceCase(tt),sub:[arr||c.composer||niceCase(who),part].filter(Boolean).join(' · ')}; }
+// delete a song from this device – and from your profile, or the next sync would bring it back
+async function deleteSong(id){ const s=LIB.find(x=>x.id===id); if(!s) return; await DB.del(id);
+  if(s.usong&&UC.get()){ try{ await meApi('me/songs/'+encodeURIComponent(s.usong),{method:'DELETE'}); }catch(e){ dlog('slet i profil fejlede: '+e.message); } }
+  dlog('sang slettet'); const wasCur=curId===id; await refreshLib(wasCur?undefined:curId); if(wasCur) await openSong(''); }
 // ---- song picker: a pop-up list instead of the browser's dropdown
 { const SS=$('songSheet'), L=$('ssList'), Q=$('ssQ'), main=$('song');
   const ck='<svg class="ico ck" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>';
-  const draw=()=>{ const q=Q.value.trim().toLowerCase(); L.innerHTML=''; let grp=null;
+  let edit=false; $('ssEdit').onclick=()=>{ edit=!edit; $('ssEdit').textContent=edit?'Færdig':'Rediger'; draw(); };
+  const draw=()=>{ const q=Q.value.trim().toLowerCase(); L.innerHTML=''; let grp=null; const dup={}; for(const x of LIB){ const k=(x.title||'')+'|'+voiceOf(x)+'|'+instrOf(x); dup[k]=(dup[k]||0)+1; }
     const add=(o,label)=>{ if(!o.value&&LIB.length) return; const txt=o.textContent.replace(/^—\s*|\s*—$/g,''); if(q&&!txt.toLowerCase().includes(q)) return;
       if(label!==grp){ grp=label; if(label){ const h=document.createElement('p'); h.className='ssg'; h.textContent=label; L.appendChild(h); } }
       const [t,...rest]=txt.split(' – '); const b=document.createElement('button'); b.className='ssi'+(o.value===main.value?' on':'');
-      b.innerHTML='<span><b></b><small></small></span>'+(o.value===main.value?ck:''); const info=songInfo(o.value,t,rest.join(' – ')); b.querySelector('b').textContent=info.t; b.querySelector('small').textContent=info.sub;
-      b.onclick=()=>{ SS.hidden=true; if(main.value!==o.value){ main.value=o.value; main.dispatchEvent(new Event('change')); } }; L.appendChild(b); };
+      b.innerHTML='<span><b></b><small></small></span>'+(o.value===main.value?ck:''); const info=songInfo(o.value,t,rest.join(' – ')); b.querySelector('b').textContent=info.t; const sx=LIB.find(x=>x.id===o.value); let sub=info.sub;
+      if(sx&&dup[(sx.title||'')+'|'+voiceOf(sx)+'|'+instrOf(sx)]>1&&sx.created) sub+=(sub?' · ':'')+'hentet '+new Date(sx.created).toLocaleString('da-DK',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+      b.querySelector('small').textContent=sub;
+      b.onclick=()=>{ if(edit) return; SS.hidden=true; if(main.value!==o.value){ main.value=o.value; main.dispatchEvent(new Event('change')); } };
+      if(edit&&LIB.find(x=>x.id===o.value)){ const del=document.createElement('button'); del.className='ssdel'; del.textContent='Slet'; del.setAttribute('aria-label','Slet '+info.t);
+        del.onclick=async e=>{ e.stopPropagation(); if(!del.classList.contains('sure')){ L.querySelectorAll('.ssdel.sure').forEach(x=>{ x.classList.remove('sure'); x.textContent='Slet'; }); del.classList.add('sure'); del.textContent='Slet nu'; return; }
+          del.disabled=true; await deleteSong(o.value); toast('Sangen er slettet'); draw(); };
+        b.appendChild(del); }
+      L.appendChild(b); };
     for(const c of main.children){ if(c.tagName==='OPTGROUP') for(const o of c.children) add(o,c.label); else add(c,''); }
     if(!L.children.length) L.innerHTML='<p class="ssg">Ingen sange matcher</p>'; };
-  $('songBtn').addEventListener('click',e=>{ e.preventDefault(); Q.value=''; draw(); SS.hidden=false; const on=L.querySelector('.on'); if(on) on.scrollIntoView({block:'center'}); });
+  $('songBtn').addEventListener('click',e=>{ e.preventDefault(); Q.value=''; edit=false; $('ssEdit').textContent='Rediger'; draw(); SS.hidden=false; const on=L.querySelector('.on'); if(on) on.scrollIntoView({block:'center'}); });
   Q.addEventListener('input',draw); $('ssClose').onclick=()=>SS.hidden=true; SS.querySelector('.sheetbg').onclick=()=>SS.hidden=true;
   document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&!SS.hidden){ SS.hidden=true; e.stopImmediatePropagation(); } },true); }
 // ---- timeline under the song row
