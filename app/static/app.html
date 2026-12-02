@@ -1050,7 +1050,7 @@ function endLoopOne(){ if(!loopOne) return; to.value=loopOne.to; loop.checked=lo
 function showStartBtn(n){ const f=document.getElementById('fstart'), g=document.getElementById('floop'); if(n==null){ f.hidden=true; g.hidden=true; return; }
   g.innerHTML='<svg class="ico" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg><span>Gentag</span>'; g.hidden=false;
   g.onclick=()=>{ showStartBtn(null); endLoopOne(); loopOne={to:to.value,loop:loop.checked}; to.value=n; loop.checked=true; dlog('gentag takt '+n); play(n); }; f.innerHTML='<svg class="ico" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 3 20 12 6 21 6 3"/></svg><span>Spil fra takt '+n+'</span>'; f.hidden=false; }
-document.getElementById('fstart').onclick=()=>{ showStartBtn(null); endLoopOne(); boxAt('barPick',null); play(Math.max(S.first,+from.value)); };
+document.getElementById('fstart').onclick=()=>{ showStartBtn(null); endLoopOne(); play(Math.max(S.first,+from.value)); };
 document.getElementById('score').addEventListener('click',e=>{ try{
   const b=barAt(e.clientX,e.clientY); if(!b||!M(b.num)) return; const hit=b.num; dlog('klik på takt '+hit); if(loopOne&&!playing) endLoopOne();
   if(typeof editMode!=='undefined'&&editMode){ openEditor(hit); return; }
