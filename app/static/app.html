@@ -165,6 +165,7 @@ body.on-page .pghd{position:sticky;top:0;z-index:6;background:#fff;padding-top:6
 .edbar{position:sticky;top:var(--hh,100px);z-index:4;padding:8px 12px!important;display:flex;flex-direction:column;gap:6px}
 .edrow1{display:flex;align-items:center;gap:10px}.edrow1 .small{flex:1;min-width:0}.edrow1 button{height:36px;padding:0 14px}
 #edSus{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.sustxt{flex:1;min-width:150px;font-size:14px}
+.badsw{display:inline-block;width:14px;height:14px;border-radius:3px;background:rgba(220,38,38,.25);border:1px solid rgba(220,38,38,.6);margin-right:6px;vertical-align:-2px}
 .susnav{display:flex;gap:4px}.susnav button{height:36px;min-width:36px;padding:0 10px;font-size:15px}.suscur{font-weight:600}
 /* ---- new top: icons, chip, avatar, menus */
 .ico{display:block}
@@ -1309,21 +1310,32 @@ $('impGo').onclick=async()=>{
 
 // ================= editor: tap a bar to fix what OMR misread =================
 let editMode=false;
-function setEdit(on){ editMode=on; $('btnEdit').classList.toggle('primary',on); $('edHint').hidden=!on; if(!on) $('ed').hidden=true; showSuspects(); }
+function setEdit(on){ editMode=on; $('btnEdit').classList.toggle('primary',on); $('edHint').hidden=!on; if(!on) $('ed').hidden=true; showSuspects(); markBad(); }
 let susI=0;
 function showSuspects(){ const box=$('edSus'); if(!box) return; box.innerHTML=''; const bad=S.measures.filter(m=>m.bad);
   if(!bad.length){ box.innerHTML='<span class="small">✓ Alle takter har den rigtige længde.</span>'; return; }
   susI=Math.min(susI,bad.length-1);
   const go=d=>{ susI=(susI+d+bad.length)%bad.length; const m=bad[susI]; cursorTo(m.start); openEditor(m.num); draw(); };
   const draw=()=>{ box.innerHTML=''; const t=document.createElement('span'); t.className='sustxt';
-    t.innerHTML='⚠️ <b>'+bad.length+'</b> takt'+(bad.length>1?'er':'')+' har forkert længde';
+    t.innerHTML='<i class="badsw"></i><b>'+bad.length+'</b> takt'+(bad.length>1?'er':'')+' med forkert længde – tryk på en rød takt';
     const nav=document.createElement('span'); nav.className='susnav';
     const pv=document.createElement('button'); pv.setAttribute('aria-label','Forrige'); pv.textContent='‹'; pv.onclick=()=>go(-1);
-    const cur=document.createElement('button'); cur.className='suscur'; cur.textContent='T. '+bad[susI].num+'  ('+(susI+1)+'/'+bad.length+')'; cur.onclick=()=>go(0);
-    const nx=document.createElement('button'); nx.setAttribute('aria-label','Næste'); nx.textContent='›'; nx.onclick=()=>go(1);
-    nav.append(pv,cur,nx); box.append(t,nav); };
+    const nx=document.createElement('button'); nx.setAttribute('aria-label','Næste fejl'); nx.textContent='›'; nx.onclick=()=>go(1);
+    nav.append(pv,nx); box.append(t,nav); };
   draw(); }
 $('edDone').onclick=()=>$('btnEdit').click();
+// bars whose length doesn't fit the time signature get a red background in the score (in edit mode)
+function markBad(){ const svg=document.querySelector('#score svg'); if(!svg) return;
+  svg.querySelectorAll('.badbar').forEach(e=>e.remove());
+  if(!editMode||!osmd||!S||!S.measures) return;
+  const bad=new Set(S.measures.filter(m=>m.bad).map(m=>m.num)); if(!bad.size) return;
+  const NS='http://www.w3.org/2000/svg', z=10;
+  for(const row of osmd.GraphicSheet.MeasureList){ const gm=row[0]; if(!gm||!bad.has(gm.MeasureNumber)) continue; const ps=gm.PositionAndShape;
+    const r=document.createElementNS(NS,'rect'); r.setAttribute('class','badbar');
+    r.setAttribute('x',ps.AbsolutePosition.x*z); r.setAttribute('y',(ps.AbsolutePosition.y-2.5)*z); r.setAttribute('width',ps.Size.width*z); r.setAttribute('height',9*z);
+    r.setAttribute('rx',6); r.setAttribute('fill','rgba(220,38,38,.16)'); r.setAttribute('stroke','rgba(220,38,38,.55)'); r.setAttribute('stroke-width',2);
+    svg.insertBefore(r,svg.firstChild); } }
+new MutationObserver(()=>{ if(typeof editMode!=='undefined'&&editMode) setTimeout(markBad,0); }).observe(document.getElementById('score'),{childList:true});
 // shared parts (from the orchestra library or given by the admin) can only be changed by the admin;
 // a member can make their own copy and edit that – the original is never touched
 const ADM={ get(){ try{ return sessionStorage.getItem('oncue_admin')==='1'; }catch(e){ return false; } }, set(){ try{ sessionStorage.setItem('oncue_admin','1'); }catch(e){} } };
