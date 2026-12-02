@@ -48,6 +48,7 @@ body:not(.is-playing) #pbar[hidden]{display:none!important}
 .panel h2{font-size:17px;margin:4px 0 8px}.small{font-size:14px;color:var(--muted)}
 .ednotes{display:flex;flex-wrap:wrap;gap:4px}.ednotes button{min-width:44px}
 .srcs{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:10px 0}
+.impmore{margin:12px 0;border:1px solid #e3e8f2;border-radius:12px;padding:10px 14px;background:#fbfcff}.impmore summary{cursor:pointer;font-weight:600;list-style-position:inside}.impmore .grid{margin-bottom:0}
 .srcbtn{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;padding:12px 8px;border:1px solid #cfd8ea;border-radius:12px;background:#f3f7ff;cursor:pointer;font-size:26px;text-align:center}
 .srcbtn b{font-size:15px}.srcbtn span{font-size:12px;color:var(--muted)}
 .srcbtn input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}
@@ -164,6 +165,7 @@ header .bar button{display:inline-flex;align-items:center;justify-content:center
 .popmenu{position:fixed;z-index:30;width:min(300px,calc(100vw - 16px));background:#fff;border-radius:14px;box-shadow:0 12px 32px rgba(0,0,0,.22);padding:6px 0}
 .mhd{margin:6px 16px 4px;font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mitem{display:flex!important;align-items:center;gap:14px;width:100%;min-height:54px;border:0!important;background:none!important;padding:6px 16px!important;text-align:left;color:var(--fg,#1d1b18);border-radius:0!important;font-size:16px}
+.mitem{position:relative;cursor:pointer;box-sizing:border-box}.mitem input[type=file]{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer}
 .mitem:hover{background:#f3f0ea!important}.mitem .ico{color:var(--acc);flex:none}
 .mitem span{display:flex;flex-direction:column;line-height:1.25}.mitem small{font-size:12.5px;color:var(--muted)}
 #btnEdit.primary{background:#e7effc!important}
@@ -237,8 +239,8 @@ header .bar button{display:inline-flex;align-items:center;justify-content:center
   <div class="grab"></div>
   <div class="sheethd"><h2>Tilføj sang</h2><button id="addClose" aria-label="Luk"><svg class="ico" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
   <button id="btnLib" role="menuitem" class="mitem"><svg class="ico" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m16 6 4 14"/><path d="M12 6v14"/><path d="M8 8v12"/><path d="M4 4v16"/></svg><span><b>Fra orkestrets noder</b><small>Vælg blandt de sange, orkestret har lagt ind</small></span></button>
-  <button id="addCam" role="menuitem" class="mitem"><svg class="ico" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3"/></svg><span><b>Tag foto af noder</b><small>Kameraet – flere sider bliver til én sang</small></span></button>
-  <button id="addPdf" role="menuitem" class="mitem"><svg class="ico" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/></svg><span><b>PDF eller billeder</b><small>Fra Filer, Box, iCloud eller fotos</small></span></button>
+  <label id="addCam" role="menuitem" class="mitem"><svg class="ico" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3"/></svg><span><b>Tag foto af noder</b><small>Kameraet – flere sider bliver til én sang</small></span><input type="file" id="addCamIn" accept="image/*" capture="environment"></label>
+  <label id="addPdf" role="menuitem" class="mitem"><svg class="ico" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/></svg><span><b>PDF eller billeder</b><small>Fra Filer, Box, iCloud eller fotos</small></span><input type="file" id="addPdfIn" accept="application/pdf,image/*" multiple></label>
   <button id="addCode" role="menuitem" class="mitem"><svg class="ico" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/></svg><span><b>Jeg har en delingskode</b><small>Fra en i orkestret eller en gæst</small></span></button>
   <button id="btnImport" role="menuitem" class="mitem"><svg class="ico" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg><span><b>Andre måder</b><small>Delingslink, orkestrets Box, træk og slip, MusicXML</small></span></button>
   </div></div>
@@ -266,13 +268,15 @@ header .bar button{display:inline-flex;align-items:center;justify-content:center
   <div id="pdfPick" class="pick" hidden><div class="pickhd"><b id="pickName"></b> <span id="pickCnt" class="small"></span>
     <span style="flex:1"></span><button id="pickAll">Alle</button><button id="pickNone">Ingen</button><button id="pickOk" class="primary">Færdig</button></div>
     <p class="small">Toppen af hver side vises stort, så du kan læse titel og stemme. Tryk på de sider, der har din stemme – rækkefølgen er den, du trykker i. 🔍 viser hele siden.</p><div id="pickGrid" class="pickgrid"></div></div>
-  <div class="grid"><label class="blk">Titel <input id="impTitle" placeholder="f.eks. Ox and Donkey Blues"></label>
+  <details id="impMore" class="impmore"><summary><span id="impSum">Trompet · 1. stemme</span><span class="small"> · ret</span></summary>
+  <div class="grid"><label class="blk">Titel (valgfri) <input id="impTitle" placeholder="Læses fra noderne"></label>
   <label class="blk">Instrument <select id="impInstr"></select></label>
   <label class="blk">Stemme <select id="impVoice"></select></label>
   <label class="blk">Tempo (♩=) <input id="impTempo" inputmode="numeric" placeholder="valgfrit"></label>
   <label class="blk">Stemning <select id="impTr"></select></label>
   <label><input type="checkbox" id="impSwing"> Swing</label>
   <label class="blk">Orkesterkode <input id="code" autocomplete="off"></label></div>
+  </details>
   <p><button id="impGo" class="primary">Genkend noder</button> <button id="btnMusicXml">Åbn MusicXML-fil i stedet</button></p>
   <p id="impStatus" class="small"></p>
   <h2 style="margin-top:18px">Hent en delt sang</h2>
@@ -1145,14 +1149,19 @@ $('auGive').onclick=async()=>{ const v=$('auSrc').value, st=$('auSt'); let body;
   st.textContent='Kopierer…';
   try{ await admApi('admin/users/'+auCur.code+'/songs',{method:'POST',body:JSON.stringify(body)}); await admOpen(auCur.code); st.textContent='✅ Kopieret – brugeren får den, næste gang appen åbnes'; }
   catch(e){ st.textContent='⚠️ '+e.message; } };
-$('btnImport').onclick=()=>{ $('imp').hidden=!$('imp').hidden; $('code').value=code(); };
+$('btnImport').onclick=()=>{ $('imp').hidden=!$('imp').hidden; $('code').value=code(); if(!$('code').value) $('impMore').open=true; impSum(); };
 $('btnMusicXml').onclick=()=>$('file').click();
+// import details folded into one line: what OnCue will use, tap to change
+function impSum(){ const v=vVal($('impVoice')), t=$('impTitle').value.trim();
+  $('impSum').textContent=[$('impInstr').value, v?v+' stemme':'', t?'“'+t+'”':'titel læses fra noderne'].filter(Boolean).join(' · '); }
+for(const id of ['impInstr','impVoice','impTitle']) $(id).addEventListener('input',impSum);
+for(const id of ['impInstr','impVoice']) $(id).addEventListener('change',impSum);
 // ---- import sources: camera, photos, files, share link, drag & drop, paste
 let PAGES=[];
 function addPages(list){ for(const f of list){ if(!f) continue; if(!/^image\/|pdf$/.test(f.type)&&!/\.(pdf|jpe?g|png|heic|webp)$/i.test(f.name)) { setStatus('⚠️ '+f.name+' er hverken et billede eller en PDF',true); continue; }
     const e={f,url:f.type.startsWith('image/')?URL.createObjectURL(f):null}; PAGES.push(e); if(!e.url) loadPdfThumbs(e); }
-  if(!$('impTitle').value&&PAGES.length) $('impTitle').value=PAGES[0].f.name.replace(/\.[^.]+$/,'').replace(/[_-]+/g,' ').replace(/^(IMG|Screenshot|Skærmbillede|image)\b.*$/i,'').trim();
-  drawPages(); }
+  if(!$('impTitle').value&&PAGES.length&&/pdf$/i.test(PAGES[0].f.type||PAGES[0].f.name)) $('impTitle').value=PAGES[0].f.name.replace(/\.[^.]+$/,'').replace(/[_-]+/g,' ').replace(/^(IMG|Screenshot|Skærmbillede|image)\b.*$/i,'').trim();
+  drawPages(); impSum(); }
 async function loadPdfThumbs(e){ try{ const fd=new FormData(); fd.append('file',e.f,e.f.name);
     const r=await fetch('api/pdfthumbs',{method:'POST',body:fd,headers:{'X-Access-Code':$('code').value.trim()}});
     if(!r.ok) throw new Error((await r.json().catch(()=>({detail:r.statusText}))).detail);
@@ -1215,7 +1224,7 @@ function drawPages(){ const L=$('impList'); L.innerHTML='';
     r.onclick=()=>{ if(i<PAGES.length-1){ [PAGES[i+1],PAGES[i]]=[PAGES[i],PAGES[i+1]]; drawPages(); } };
     x.onclick=()=>{ if(p.url) URL.revokeObjectURL(p.url); PAGES.splice(i,1); if(pickE===p){ $('pdfPick').hidden=true; pickE=null; } drawPages(); };
     L.appendChild(d); }); }
-for(const id of ['impCam','impPics','impFiles']) $(id).addEventListener('change',e=>{ addPages([...e.target.files]); e.target.value=''; });
+for(const id of ['impCam','impPics','impFiles']) $(id).addEventListener('change',e=>{ dlog('import: '+e.target.files.length+' fil(er) fra '+id); addPages([...e.target.files]); e.target.value=''; });
 $('impUrlGo').onclick=async()=>{ const u=$('impUrl').value.trim(); if(!u) return;
   try{ localStorage.setItem('na_code',$('code').value.trim()); }catch(e){}
   setStatus('Henter fra link…'); $('impUrlGo').disabled=true;
@@ -1258,7 +1267,8 @@ $('impGo').onclick=async()=>{
           settings:{tempo:+($('impTempo').value||0)||null,swing:$('impSwing').checked,tr:$('impTr').value}};
         if(!s.title){ const d=new DOMParser().parseFromString(j.xml,'application/xml'); s.title=d.querySelector('work-title')?.textContent||'Ny sang'; }
         await DB.put(s); backupToProfile(s); await refreshLib(s.id); await openSong(s.id);
-        const notes=(j.info&&j.info.notes||[]).join(' · ');
+        const hd=(j.info&&j.info.head)||{}; const read=[hd.title&&'titel “'+hd.title+'”',hd.composer&&'komponist '+hd.composer,hd.arranger&&'arr. '+hd.arranger].filter(Boolean);
+        const notes=[read.length?'Læst fra noderne: '+read.join(', '):'',...(j.info&&j.info.notes||[])].filter(Boolean).join(' · ');
         setStatus('✅ Færdig. Tjek takttallene mod arket, og ret med ✏️ hvis noget ikke passer.'+(notes?' ('+notes+')':''));
         PAGES.forEach(p=>p.url&&URL.revokeObjectURL(p.url)); PAGES=[]; $('pdfPick').hidden=true; pickE=null; drawPages();
         $('imp').hidden=true; setEdit(true); break; }
@@ -1562,12 +1572,12 @@ if('serviceWorker' in navigator && location.protocol==='https:') navigator.servi
   $('addClose').onclick=closeAll; A.querySelector('.sheetbg').onclick=closeAll;
   // a choice closes the menu first; the button's own handler then opens its page
   M.addEventListener('click',e=>{ if(e.target.closest('.mitem')) closeAll(); });
-  A.addEventListener('click',e=>{ if(e.target.closest('.mitem')) closeAll(); });
+  A.addEventListener('click',e=>{ const it=e.target.closest('.mitem'); if(it&&!it.querySelector('input[type=file]')) closeAll(); });
   document.addEventListener('pointerdown',e=>{ if(!M.hidden&&!M.contains(e.target)&&!B.contains(e.target)) closeAll(); },true);
   document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&(!M.hidden||!A.hidden)){ closeAll(); e.stopImmediatePropagation(); } },true);
   const openImp=()=>{ const P=$('imp'); if(P.hidden) $('btnImport').click(); };
-  $('addCam').onclick=()=>{ openImp(); $('impCam').click(); };
-  $('addPdf').onclick=()=>{ openImp(); $('impFiles').click(); };
+  for(const id of ['addCamIn','addPdfIn']) $(id).addEventListener('change',e=>{ const fs=[...e.target.files]; e.target.value=''; closeAll(); if(!fs.length) return;
+    dlog('tilføj: '+fs.length+' fil(er) valgt'); openImp(); addPages(fs); setTimeout(()=>$('impGo').scrollIntoView({block:'center',behavior:'smooth'}),300); });
   $('addCode').onclick=()=>{ openImp(); setTimeout(()=>{ $('shareGet').scrollIntoView({block:'center'}); $('shareGet').focus(); },250); }; }
 // pages: Import, Profil, Lager fill the screen (header and notes step aside); Greb and Info keep the notes,
 // as they work on them. Only one page is open at a time, and every page has "← Noder" at the top.

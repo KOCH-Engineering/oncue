@@ -88,6 +88,21 @@ def measure_len(m: ET.Element, div: int) -> float:
     return mx
 
 
+def set_credits(tree: ET.ElementTree, composer: str | None, arranger: str | None):
+    """Composer and arranger read from the page go in as creators (shown under the title)."""
+    root = tree.getroot()
+    if not (composer or arranger):
+        return
+    ident = root.find("identification")
+    if ident is None:
+        ident = ET.Element("identification")
+        w = root.find("work"); root.insert(list(root).index(w) + 1 if w is not None else 0, ident)
+    for typ, val in (("composer", composer), ("arranger", arranger)):
+        if val and ident.find(f"creator[@type='{typ}']") is None:
+            c = ET.Element("creator"); c.set("type", typ); c.text = val if typ == "composer" else "Arr. " + val
+            ident.insert(0, c)
+
+
 def autofix(tree: ET.ElementTree, title: str, part_name: str, tempo: int | None) -> dict:
     """Small automatic repairs. Returns notes about what was changed."""
     root = tree.getroot(); part = root.find("part"); notes = []
@@ -204,6 +219,72 @@ def _jobs_recover():
             shutil.rmtree(d, ignore_errors=True)
 
 
+# ---- the header of the first page: title, composer, arranger and part name are printed text,
+# which the OMR (homr) does not read – Tesseract OCR reads them from the top of the page.
+_PART_WORDS = re.compile(r"(?i)\b(trompet|trumpet|kornet|cornet|fl(ø|o)jte|flute|klarinet|clarinet|sax|saxofon|horn|althorn|basun|trombone|tuba|euphonium|baryton|bariton|slagt(ø|o)j|drums?|percussion|piano|bas|bass|stemme|part|solo|[1-4]\.? ?(st|nd|rd|th)?)\b")
+_ARR = re.compile(r"(?i)\b(arr\.?|arrangeret|arranged|bearb\.?)\b")
+
+def read_header(img_path: str) -> dict:
+    """OCR the top of the first page. Returns any of title, composer, arranger, part. Never raises."""
+    if not shutil.which("tesseract"):
+        return {}
+    try:
+        from PIL import Image
+        im = Image.open(img_path).convert("L")
+        w, h = im.size
+        top = im.crop((0, 0, w, int(h * 0.22)))
+        if w > 2400:
+            top = top.resize((2400, int(top.height * 2400 / w)))
+        tmp = img_path + ".head.png"; top.save(tmp)
+        r = subprocess.run(["tesseract", tmp, "-", "-l", "dan+eng", "--psm", "3", "tsv"], capture_output=True, text=True, timeout=60)
+        os.remove(tmp)
+        lines = {}
+        for row in r.stdout.splitlines()[1:]:
+            c = row.split("\t")
+            if len(c) < 12 or not c[11].strip() or float(c[10] or -1) < 55:
+                continue
+            k = (c[2], c[3], c[4])
+            lines.setdefault(k, []).append((int(c[6]), int(c[7]), int(c[8]), int(c[9]), c[11].strip()))
+        W = top.width; out = {}; cand = []
+        segs = []  # a line may hold text far apart (part name left, arranger right): split at wide gaps
+        for ws in lines.values():
+            ws.sort(); cur = [ws[0]]
+            for x in ws[1:]:
+                p = cur[-1]
+                if x[0] - (p[0] + p[2]) > 2.5 * max(p[3], x[3]):
+                    segs.append(cur); cur = [x]
+                else:
+                    cur.append(x)
+            segs.append(cur)
+        for ws in segs:
+            text = " ".join(x[4] for x in ws).strip(" .,-–:;|")
+            letters = sum(ch.isalpha() for ch in text)
+            if letters < 3:
+                continue
+            hgt = sorted(x[3] for x in ws)[len(ws) // 2]
+            left = min(x[0] for x in ws); right = max(x[0] + x[2] for x in ws)
+            cand.append({"t": text, "h": hgt, "l": left / W, "r": right / W})
+        for c in cand:
+            if _ARR.search(c["t"]) and "arranger" not in out:
+                out["arranger"] = _ARR.sub("", c["t"]).strip(" .:,-–")
+        rest = [c for c in cand if not _ARR.search(c["t"])]
+        parts = [c for c in rest if _PART_WORDS.search(c["t"]) and len(c["t"]) <= 30]
+        if parts:
+            out["part"] = parts[0]["t"]
+        ttl = [c for c in rest if c not in parts]
+        if ttl:
+            best = max(ttl, key=lambda c: c["h"])
+            if best["h"] >= 1.15 * sorted(c["h"] for c in cand)[len(cand) // 2] or len(ttl) == 1:
+                out["title"] = best["t"]
+            comp = [c for c in ttl if c is not best and c["l"] > 0.5]
+            if comp:
+                out["composer"] = comp[0]["t"]
+        return {k: v for k, v in out.items() if v}
+    except Exception as e:  # noqa: BLE001
+        print("header OCR failed:", e, flush=True)
+        return {}
+
+
 def run_job(jid: str):
     job = jobs[jid]
     d = job["dir"]
@@ -216,6 +297,7 @@ def run_job(jid: str):
             if len(pages) > MAX_PAGES:
                 raise RuntimeError(f"For mange sider (højst {MAX_PAGES})")
         job["pages"] = len(pages)
+        head = read_header(pages[0]) if pages else {}
         xmls = []
         for i, p in enumerate(pages):
             job.update(state="running", page=i + 1, msg=f"Genkender side {i + 1} af {len(pages)}…")
@@ -227,7 +309,9 @@ def run_job(jid: str):
                 raise RuntimeError(f"OMR fejlede på side {i + 1}: " + (r.stderr or r.stdout)[-400:])
             xmls.append(x)
         tree = merge_pages(xmls)
-        info = autofix(tree, job["title"], job["part"], job["tempo"])
+        info = autofix(tree, job["title"] or head.get("title", ""), job["part"], job["tempo"])
+        set_credits(tree, head.get("composer"), head.get("arranger"))
+        info["head"] = head
         buf = io.BytesIO(); tree.write(buf, encoding="UTF-8", xml_declaration=True)
         job.update(state="done", msg="Færdig", xml=buf.getvalue().decode("utf-8"), info=info)
     except InterruptedError:

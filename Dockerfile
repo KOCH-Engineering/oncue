@@ -3,7 +3,7 @@
 FROM python:3.12-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1
-RUN apt-get update && apt-get install -y --no-install-recommends libglib2.0-0 libgomp1 \
+RUN apt-get update && apt-get install -y --no-install-recommends libglib2.0-0 libgomp1 tesseract-ocr tesseract-ocr-dan tesseract-ocr-eng \
  && rm -rf /var/lib/apt/lists/*
 
 RUN pip install "homr[cpu]==0.7.1" "fastapi>=0.110" "uvicorn[standard]>=0.29" python-multipart pypdfium2 Pillow
