@@ -681,7 +681,7 @@ function parse(xml){
 }
 let S=parse(XML); /* applySong() called after controls are bound */
 function M(k){ return S.measures[k-S.first]; }
-function applySong(){ from.min=to.min=S.first; to.max=from.max=S.last; from.value=Math.max(1,S.first); to.value=S.last;
+function applySong(){ from.min=to.min=S.first; to.max=from.max=S.last; from.value=S.first; // includes the pickup bar to.value=S.last;
   { const tv=S.tempo||120; tempo.value=tv; document.getElementById('tv').textContent=tv; }
   document.getElementById('swing').checked=S.swing;
   if(S.title) document.getElementById('ttl').textContent=S.title+(S.pn?' – '+S.pn:''); }
@@ -1073,7 +1073,7 @@ document.getElementById('next').onclick=nextEntry; document.getElementById('next
 async function loadSong(x,name){ dlog('indlæs sang '+(name||'')); await osmdReady; stop(); try{ S=parse(x); buildRuns(); }catch(err){ pos.textContent='Kunne ikke læse filen'; return; }
   applySong(); if(!S.title&&name) document.getElementById('ttl').textContent=name; pos.textContent='Takt –'; curM=0;
   curXML=x; await renderScore(); }
-document.getElementById('stop').onclick=()=>{ dlog('knap ■ stop'); stop(); endLoopOne(); boxAt('barPick',null); pickNum=null; pausedAt=null; playIcon(false); curM=0; pos.textContent='Takt –'; try{ cursorTo(M(Math.max(S.first,+from.value)).start); }catch(e){} };
+document.getElementById('stop').onclick=()=>{ dlog('knap ■ stop'); stop(); endLoopOne(); boxAt('barPick',null); pickNum=null; pausedAt=null; playIcon(false); curM=0; showStartBtn(null); from.value=S.first; pos.textContent='Takt –'; try{ cursorTo(M(S.first).start); markPage(pageOf(S.first)); }catch(e){} }; // stop = back to the very beginning (pickup included)
 
 // ================= library (IndexedDB on this device) =================
 const DB={ db:null,
