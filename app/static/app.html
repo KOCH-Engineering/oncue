@@ -265,6 +265,10 @@ body.ed-open #score{padding-bottom:60vh}
 .ssi:hover{background:#f3f0ea}.ssi span{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.25}.ssi small{color:var(--muted);font-size:12.5px}
 .ssi.on{background:#e7effc}.ssi.on b{color:var(--acc)}.ssi .ck{color:var(--acc);flex:none}
 #songBtn select{display:none}
+#edFix{margin:2px 0 6px;display:flex;flex-direction:column;gap:6px}
+.fixhd{margin:2px 0 0;font-size:13px;font-weight:600}
+.fixbtn{width:100%;min-height:42px;text-align:left;padding:8px 12px;border-radius:10px;border:1.5px solid var(--acc)!important;background:#f3f7ff!important;color:var(--acc)!important;font-weight:600;font-size:14.5px}
+.fixok{margin:2px 0;font-size:13px;color:#1b7a3a;font-weight:600}
 /* compact edit sheet */
 .edsheet{padding:4px 12px calc(12px + env(safe-area-inset-bottom))}
 .edhd{align-items:center}.edhd b{font-size:16px}#edWhy{font-size:13px;margin:2px 0 0}
@@ -549,7 +553,7 @@ header .bar button{display:inline-flex;align-items:center;justify-content:center
   </details>
 </section>
 <div id="edHint" class="hint edbar" hidden><div class="edrow1"><b>✏️ Ret noder</b><span class="small">Tryk på en takt for at rette den</span><button id="edDone" class="primary">Færdig</button></div><div id="edSus"></div></div>
-<section id="ed" class="edsheet" hidden><div class="grab"></div><div class="edhd"><div><b id="edTitle"></b><p id="edWhy" class="small" hidden></p></div><span id="edNav"></span><button id="edClose" class="ib" aria-label="Luk"><svg class="ico" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div><div id="edOrig"></div><div id="edBody"></div></section>
+<section id="ed" class="edsheet" hidden><div class="grab"></div><div class="edhd"><div><b id="edTitle"></b><p id="edWhy" class="small" hidden></p></div><span id="edNav"></span><button id="edClose" class="ib" aria-label="Luk"><svg class="ico" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div><div id="edOrig"></div><div id="edFix"></div><div id="edBody"></div></section>
 <div id="pauses"></div>
 <div id="welcomeNew" class="welcome" hidden style="margin:10px 12px">
   <b>👋 Velkommen til OnCue!</b> Du har fået <b id="wnSong"></b>. Tryk <b>▶ Spil fra takt</b> nederst for at spille med – OnCue viser noderne, tæller pauserne og spiller din stemme.<br>
@@ -1594,9 +1598,9 @@ function openEditor(num){
   r3.querySelector('#edDel').onclick=()=>{ const d2=xdoc(), m2=xm(d2,num); const nx=m2.nextElementSibling;
     const a=[...m2.children].filter(c=>c.tagName==='attributes'); if(nx) a.forEach(x=>{ if(!nx.querySelector('time')||!x.querySelector('time')) nx.prepend(x); });
     m2.remove(); commit(d2,'Takt '+num+' slettet'); };
-  showOriginal(num);
+  showOriginal(num); showSuggestions(num);
   box.prepend(row('I takten',barContent(num)));
-  if(restVoice(m)!=null) row('Ekstra pause','<button id="edXr">Fjern den ekstra pause</button>').querySelector('#edXr').onclick=()=>{
+  if(false&&restVoice(m)!=null) row('Ekstra pause','<button id="edXr">Fjern den ekstra pause</button>').querySelector('#edXr').onclick=()=>{
     const d2=xdoc(), m2=xm(d2,num), i=restVoice(m2); if(i==null) return; let v=0, kill=[], lastB=null;
     for(const c of [...m2.children]){ if(c.tagName==='backup'){ if(v===i&&i>0) kill.push(c); v++; lastB=c; continue; } if(v===i&&c.tagName==='note') kill.push(c); if(v===i&&i===0&&c.tagName==='backup') kill.push(c); }
     if(i===0){ const b=[...m2.children].find(c=>c.tagName==='backup'); if(b) kill.push(b); }
@@ -1641,6 +1645,55 @@ function barContent(num){ const d=xdoc(), m=xm(d,num); if(!m) return ''; const s
     if(end>full+1e-3) html+='<b class="bcend" style="left:'+(100*full/sc)+'%"></b>';
     html+='</div><span class="bcs'+(Math.abs(end-full)>1e-3?' bad':'')+'">'+fmt(end)+' af '+fmt(full)+' slag</span></div>'; });
   return html+'</div>'; }
+// ---- fix suggestions: concrete one-tap repairs worked out from what is wrong with the bar
+const TYPES=[['whole',4],['half',2],['quarter',1],['eighth',0.5],['16th',0.25],['32nd',0.125]];
+const TNAME={whole:'helnode',half:'halvnode',quarter:'fjerdedel',eighth:'ottendedel','16th':'sekstendedel','32nd':'32.-del'};
+const RNAME={whole:'helnodepause',half:'halvnodepause',quarter:'fjerdedelspause',eighth:'ottendedelspause','16th':'sekstendedelspause','32nd':'32.-delspause'};
+function durShape(q){ for(const [t,v] of TYPES){ if(Math.abs(v-q)<1e-6) return {t,dot:false}; if(Math.abs(v*1.5-q)<1e-6) return {t,dot:true}; } return null; }
+function setDur(d,n,q,div){ const sh=durShape(q); if(!sh) return false; const apply=x=>{ x.querySelector('duration').textContent=String(Math.round(q*div));
+    let ty=x.querySelector('type'); if(!ty){ ty=d.createElement('type'); x.appendChild(ty); } ty.textContent=sh.t;
+    x.querySelectorAll('dot').forEach(e=>e.remove()); if(sh.dot){ const dt=d.createElement('dot'); ty.after(dt); } };
+  apply(n); let nx=n.nextElementSibling; while(nx&&nx.tagName==='note'&&nx.querySelector('chord')){ apply(nx); nx=nx.nextElementSibling; } return true; }
+function restNodes(d,q,div,voice){ // rests that add up to q quarters (largest first)
+  const out=[]; let left=q; for(const [t,v] of TYPES){ while(left>=v-1e-6){ const n=d.createElement('note'); n.appendChild(d.createElement('rest'));
+      const du=d.createElement('duration'); du.textContent=String(Math.round(v*div)); n.appendChild(du); if(voice){ const vo=d.createElement('voice'); vo.textContent=voice; n.appendChild(vo); }
+      const ty=d.createElement('type'); ty.textContent=t; n.appendChild(ty); out.push(n); left-=v; } } return left<1e-6?out:null; }
+function divAt(d,num){ let div=1; for(const x of d.querySelectorAll('part > measure')){ const dv=x.querySelector('divisions'); if(dv) div=+dv.textContent; if(+x.getAttribute('number')===num) break; } return div; }
+function suggestions(num){ const d=xdoc(), m=xm(d,num); if(!m) return []; const sm=S.measures.find(x=>x.num===num); if(!sm) return [];
+  const div=divAt(d,num), full=sm.beats, out=[], fq=v=>String(Math.round(v*4)/4).replace('.',','), sl=v=>fq(v)+' slag';
+  const rv=restVoice(m); if(rv!=null) out.push({t:'Fjern den ekstra pause, der ligger oven i noderne',f:d2=>{ $('edXr')&&0; const m2=xm(d2,num), i=restVoice(m2); let v=0; const kill=[];
+      for(const c of [...m2.children]){ if(c.tagName==='backup'){ if(v===i&&i>0) kill.push(c); v++; continue; } if(v===i&&c.tagName==='note') kill.push(c); }
+      if(i===0){ const b=[...m2.children].find(c=>c.tagName==='backup'); if(b) kill.push(b); } kill.forEach(c=>c.remove()); }});
+  const vs=voicesOf(m).filter((v,i)=>i!==rv||rv==null);
+  vs.forEach((v,vi)=>{ const ns=v.filter(n=>!n.querySelector('chord')); if(!ns.length||ns.some(n=>n.querySelector('rest[measure=yes]'))) return;
+    const tot=ns.reduce((a,n)=>a+(+n.querySelector('duration').textContent)/div,0), diff=full-tot; if(Math.abs(diff)<1e-6) return;
+    const idx=n=>[...m.querySelectorAll('note')].indexOf(n), nm=n=>n.querySelector('pitch')?noteName(n.querySelector('pitch')):'pausen';
+    const ty=n=>(n.querySelector('type')?.textContent)||'', dur=n=>(+n.querySelector('duration').textContent)/div;
+    if(diff>0){
+      for(const n of ns){ const q=dur(n);
+        if(!n.querySelector('dot')&&Math.abs(q/2-diff)<1e-6&&durShape(q*1.5)) out.push({t:'Sæt punktum på '+nm(n)+' (bliver '+sl(q*1.5)+')',f:d2=>setDur(d2,[...xm(d2,num).querySelectorAll('note')][idx(n)],q*1.5,div)});
+        if(Math.abs(q-diff)<1e-6&&durShape(q*2)) out.push({t:'Gør '+nm(n)+' dobbelt så lang (bliver '+sl(q*2)+')',f:d2=>setDur(d2,[...xm(d2,num).querySelectorAll('note')][idx(n)],q*2,div)}); }
+      const last=ns[ns.length-1], voice=last.querySelector('voice')?.textContent;
+      if(restNodes(d,diff,div)) out.push({t:'Tilføj pause på '+sl(diff)+' sidst i takten',f:d2=>{ const m2=xm(d2,num), l2=[...m2.querySelectorAll('note')][idx(last)]; let at=l2; while(at.nextElementSibling&&at.nextElementSibling.tagName==='note'&&at.nextElementSibling.querySelector('chord')) at=at.nextElementSibling; at.after(...restNodes(d2,diff,div,voice)); }});
+      if(restNodes(d,diff,div)) out.push({t:'Tilføj pause på '+sl(diff)+' først i takten',f:d2=>{ const m2=xm(d2,num), f2=[...m2.querySelectorAll('note')][idx(ns[0])]; f2.before(...restNodes(d2,diff,div,voice)); }});
+    } else { const over=-diff;
+      for(const n of ns){ const q=dur(n);
+        if(n.querySelector('dot')&&Math.abs(q/3-over)<1e-6) out.push({t:'Fjern punktum fra '+nm(n)+' (bliver '+sl(q/1.5)+')',f:d2=>setDur(d2,[...xm(d2,num).querySelectorAll('note')][idx(n)],q/1.5,div)});
+        if(Math.abs(q/2-over)<1e-6&&durShape(q/2)) out.push({t:'Gør '+nm(n)+' halvt så lang (bliver '+sl(q/2)+')',f:d2=>setDur(d2,[...xm(d2,num).querySelectorAll('note')][idx(n)],q/2,div)});
+        if(n.querySelector('rest')&&Math.abs(q-over)<1e-6) out.push({t:'Fjern '+(RNAME[ty(n)]||'pausen'),f:d2=>[...xm(d2,num).querySelectorAll('note')][idx(n)].remove()}); } }
+    if(vi===0&&rv==null){ const ts=[[2,4],[3,4],[5,4],[6,8],[3,8]].find(([b,t])=>Math.abs(b*4/t-tot)<1e-6);
+      if(ts) out.push({t:'Takten er '+ts[0]+'/'+ts[1]+' – skift taktart kun her',f:d2=>{ const m2=xm(d2,num); const [ob,ot]=timeAt(d2,num); const ms=[...d2.querySelectorAll('part > measure')], i=ms.indexOf(m2); setTime(d2,m2,ts[0],ts[1]); const nx=ms[i+1]; if(nx&&!nx.querySelector('time')) setTime(d2,nx,ob,ot); }}); } });
+  const seen=new Set(); return out.filter(x=>!seen.has(x.t)&&seen.add(x.t)).slice(0,5); }
+function showSuggestions(num){ const box=$('edFix'); box.innerHTML=''; const sg=suggestions(num), sm=S.measures.find(x=>x.num===num);
+  const bad=sm&&(sm.bad||sm.xrest);
+  if(!bad){ box.innerHTML='<p class="fixok">✓ Takten har den rigtige længde. Er en tone forkert, så vælg den under Noder i takten og flyt den.</p>';
+    const a=analyse(), rest=[...new Set([...a.len,...a.range])].sort((x,y)=>x-y), nx=rest.find(x=>x>num)??rest[0];
+    if(nx!=null){ const b=document.createElement('button'); b.className='fixbtn'; b.textContent='Næste røde takt: '+nx+' ›'; b.onclick=()=>{ const m2=S.measures.find(x=>x.num===nx); if(m2) cursorTo(m2.start); openEditor(nx); }; box.appendChild(b); }
+    return; }
+  const h=document.createElement('p'); h.className='fixhd'; h.textContent=sg.length?'Sammenlign med originalen og vælg det, der passer:':'Ingen enkel rettelse fundet – ret noderne selv herunder.'; box.appendChild(h);
+  for(const g of sg){ const b=document.createElement('button'); b.className='fixbtn'; b.textContent=g.t;
+    b.onclick=async()=>{ const d2=xdoc(); g.f(d2); dlog('forslag: '+g.t+' (takt '+num+')'); await commit(d2,'Takt '+num+' rettet'); const ok=S.measures.find(x=>x.num===num); toast(ok&&!ok.bad&&!ok.xrest?'✓ Takt '+num+' passer nu':'Takt '+num+' er ændret'); openEditor(num); };
+    box.appendChild(b); } }
 // ---- the line from the scanned sheet, shown above the edit buttons, so you can see what the bar should be
 function showOriginal(num){ const box=$('edOrig'); box.innerHTML=''; const cur=LIB.find(x=>x.id===curId); const d=xdoc(), m=xm(d,num); if(!m) return;
   const src=(m.getAttribute('oncue-src')||'').split(',').map(Number);
