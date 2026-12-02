@@ -138,6 +138,17 @@ header.folded #settings{display:none!important}
 }
 
 [hidden]{display:none!important}
+
+/* ---- pages: one at a time, with a way back */
+.pghd{display:flex;align-items:center;gap:6px;margin:-4px -4px 10px;padding:0 0 8px;border-bottom:1px solid #eee7dc}
+.pgback{display:inline-flex!important;align-items:center;gap:4px;height:44px;padding:0 10px 0 4px!important;border:0!important;background:none!important;color:var(--acc)!important;font-size:16px;font-weight:600}
+.pghd h1{margin:0;font-size:19px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body.on-page header, body.on-page #pauses, body.on-page #score, body.on-page #edHint, body.on-page #welcomeNew, body.on-page .fbtn{display:none!important}
+body.on-page .panel{margin-top:10px}
+#grbBack{display:none!important}
+@media(min-width:701px){ #songQuick{flex:0 1 560px!important} }
+@media(min-width:900px){ body.on-page .panel{max-width:760px;margin-left:auto;margin-right:auto} #grb,#inf{max-width:760px} }
+body.on-page .pghd{position:sticky;top:0;z-index:6;background:#fff;padding-top:6px}
 /* ---- new top: icons, chip, avatar, menus */
 .ico{display:block}
 header .bar button{display:inline-flex;align-items:center;justify-content:center;min-width:44px;height:44px;padding:0 10px}
@@ -962,7 +973,7 @@ function drawOverlayChoices(){ const s=LIB.find(x=>x.id===curId), L=$('ovList');
     const cb=lb.querySelector('input'); cb.checked=(s.overlay||[]).includes(o.id);
     cb.onchange=async()=>{ s.overlay=(s.overlay||[]).filter(i=>i!==o.id); if(cb.checked) s.overlay.push(o.id); await DB.put(s); await openSong(s.id); pos.textContent=ovActive?'Andre stemmer vises i dine pauser':'Ingen af dine pausetakter kunne fyldes'; };
     L.appendChild(lb); } }
-async function openSong(id){
+async function openSong(id){ if(typeof closePages==='function') closePages();
   curDemo=id&&id.startsWith('demo:')?id:''; 
   if(id&&id.startsWith('demo:')){ curId=null; try{ const r=await fetch('demos/'+id.slice(5)+'.musicxml'); if(!r.ok) throw 0; await loadSong(await r.text()); }catch(e){ await loadSong(DEMO); } $('tr').value=-2; $('snd').value=mySnd(null); return; }
   const s=LIB.find(x=>x.id===id); if(!s){ curId=null; await loadSong(DEMO); $('tr').value=-2; $('snd').value=mySnd(null); return; }
@@ -1558,13 +1569,26 @@ if('serviceWorker' in navigator && location.protocol==='https:') navigator.servi
   $('addCam').onclick=()=>{ openImp(); $('impCam').click(); };
   $('addPdf').onclick=()=>{ openImp(); $('impFiles').click(); };
   $('addCode').onclick=()=>{ openImp(); setTimeout(()=>{ $('shareGet').scrollIntoView({block:'center'}); $('shareGet').focus(); },250); }; }
-// a page (Import, Profil, Greb …) that opens folds the settings away and is scrolled into view below the header
+// pages: Import, Profil, Lager fill the screen (header and notes step aside); Greb and Info keep the notes,
+// as they work on them. Only one page is open at a time, and every page has "← Noder" at the top.
+const FULL=['imp','prof','libp'], PGS=['imp','prof','libp','grb','inf'];
+let pgOpenT=0;
+function closePages(){ if(Date.now()-pgOpenT<1500) return; for(const id of FULL){ const e=document.getElementById(id); if(e&&!e.hidden) e.hidden=true; } }
 { const H=document.querySelector('header'), G=document.getElementById('gear');
-  document.getElementById('setClose').onclick=()=>{ if(!H.classList.contains('folded')) G.click(); };
-  const obs=new MutationObserver(ms=>{ for(const m of ms){ const el=m.target; if(el.hidden) continue;
-      if(!H.classList.contains('folded')) G.click();
-      if(el.id!=='ed') setTimeout(()=>el.scrollIntoView({behavior:'smooth',block:'start'}),60); break; } });
-  document.querySelectorAll('section.panel').forEach(p=>obs.observe(p,{attributes:true,attributeFilter:['hidden']})); }
+  const back='<svg class="ico" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>';
+  for(const id of PGS){ const P=document.getElementById(id); if(!P) continue; const h2=P.querySelector('h2'); if(!h2) continue;
+    const hd=document.createElement('div'); hd.className='pghd';
+    hd.innerHTML='<button class="pgback">'+back+'Noder</button><h1></h1>';
+    hd.querySelector('h1').textContent=h2.textContent.replace(/^[^\p{L}\p{N}]+/u,'').trim(); h2.hidden=true; P.insertBefore(hd,P.firstChild);
+    hd.querySelector('.pgback').onclick=()=>{ if(id==='grb') $('btnGrb').click(); else P.hidden=true; }; }
+  const sync=()=>{ document.body.classList.toggle('on-page',FULL.some(id=>!document.getElementById(id).hidden)); if(typeof setHH==='function') setHH(); };
+  const obs=new MutationObserver(ms=>{ for(const m of ms){ const el=m.target;
+      if(!el.hidden){ pgOpenT=Date.now(); if(!H.classList.contains('folded')) G.click();
+        if(PGS.includes(el.id)) for(const o of PGS){ if(o!==el.id){ const q=document.getElementById(o); if(!q.hidden){ if(o==='grb') $('btnGrb').click(); else q.hidden=true; } } }
+        sync(); if(FULL.includes(el.id)) scrollTo(0,0); else if(el.id!=='ed') setTimeout(()=>el.scrollIntoView({behavior:'smooth',block:'start'}),60); }
+      else sync(); } });
+  document.querySelectorAll('section.panel').forEach(p=>obs.observe(p,{attributes:true,attributeFilter:['hidden']}));
+  document.getElementById('setClose').onclick=()=>{ if(!H.classList.contains('folded')) G.click(); }; }
 </script><script>
 // build info, plus a red dot when GitHub has built a newer image that the server hasn't pulled yet
 function showVer(){ fetch('/api/version',{cache:'no-store'}).then(r=>r.json()).then(v=>{const e=document.getElementById('ver');if(!e)return;
