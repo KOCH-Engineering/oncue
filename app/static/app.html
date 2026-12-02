@@ -39,6 +39,10 @@ body:not(.is-playing) #pbar[hidden]{display:none!important}
 .shqr{display:flex;gap:14px;align-items:center;margin:6px 0}.shqr svg{width:190px;height:190px;flex:none}@media (max-width:520px){.shqr{flex-direction:column}}
 #fskip,#fstart{position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:40;font-size:18px;padding:14px 26px;border-radius:30px;border:0;background:var(--acc);color:#fff;box-shadow:0 6px 20px #0004;cursor:pointer;white-space:nowrap}
 #fstart{background:#1e8e3e}
+#fbar{position:fixed;left:50%;transform:translateX(-50%);bottom:max(18px,env(safe-area-inset-bottom));z-index:40;display:flex;gap:8px}
+#fbar #fstart,#fbar #floop{position:static!important;transform:none!important;left:auto!important;bottom:auto!important}
+#floop{background:#fff!important;color:#1e8e3e!important;border:2px solid #1e8e3e!important;padding:12px 18px!important;font-size:16px!important}
+@media(max-width:420px){ #fbar #fstart{padding:12px 18px!important;font-size:16px!important} }
 div.barbox{position:absolute;pointer-events:none;border-radius:6px;z-index:5}
 div.barbox.hov{background:#1f5fc41f;outline:1px solid #1f5fc455}
 div.barbox.pick{outline:3px solid #1e8e3e;background:#1e8e3e14;transition:opacity 1s}
@@ -586,7 +590,7 @@ header .bar button{display:inline-flex;align-items:center;justify-content:center
     <p class="lfoot small">Sangen lander i modtagerens OnCue.</p></div>
 </div></div>
 <div id="score">Indlæser noder…</div>
-<button id="fstart" class="fbtn" hidden></button>
+<div id="fbar"><button id="fstart" class="fbtn" hidden></button><button id="floop" class="fbtn" hidden></button></div>
 <button id="fskip" class="fbtn" hidden><svg class="ico" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" x2="19" y1="5" y2="19"/></svg><span>Spring pause</span> <small id="fskipT"></small></button>
 <p id="note"><span>Noderne genkendes automatisk (OMR). Ret fejl med ✏️. Sangene gemmes kun på denne enhed. · © 2026 <a href="https://www.linkedin.com/in/henrikjkoch/" style="color:inherit">KOCH Engineering, Henrik J. Koch, Denmark</a> · <a href="index.html#om" style="color:inherit">Om / licenser</a></span><span><a href="#" id="dlogBtn" style="color:inherit;opacity:.7">Fejllog</a> · <span id="ver" style="opacity:.7"></span></span></p>
 <script src="osmd.min.js"></script>
@@ -1027,10 +1031,15 @@ let pickNum=null;
 // the green start frame follows its bar when the page moves (edit bar, header, timeline …)
 
  // the bar the user picked: its green frame stays while playing from it
-function showStartBtn(n){ const f=document.getElementById('fstart'); if(n==null){ f.hidden=true; return; } f.innerHTML='<svg class="ico" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 3 20 12 6 21 6 3"/></svg><span>Spil fra takt '+n+'</span>'; f.hidden=false; }
-document.getElementById('fstart').onclick=()=>{ showStartBtn(null); boxAt('barPick',null); play(Math.max(S.first,+from.value)); };
+// repeat one bar: tap a bar, then "Gentag" – it loops that bar until you stop or pick another
+let loopOne=null;
+function endLoopOne(){ if(!loopOne) return; to.value=loopOne.to; loop.checked=loopOne.loop; loopOne=null; }
+function showStartBtn(n){ const f=document.getElementById('fstart'), g=document.getElementById('floop'); if(n==null){ f.hidden=true; g.hidden=true; return; }
+  g.innerHTML='<svg class="ico" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg><span>Gentag</span>'; g.hidden=false;
+  g.onclick=()=>{ showStartBtn(null); endLoopOne(); loopOne={to:to.value,loop:loop.checked}; to.value=n; loop.checked=true; dlog('gentag takt '+n); play(n); }; f.innerHTML='<svg class="ico" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 3 20 12 6 21 6 3"/></svg><span>Spil fra takt '+n+'</span>'; f.hidden=false; }
+document.getElementById('fstart').onclick=()=>{ showStartBtn(null); endLoopOne(); boxAt('barPick',null); play(Math.max(S.first,+from.value)); };
 document.getElementById('score').addEventListener('click',e=>{ try{
-  const b=barAt(e.clientX,e.clientY); if(!b||!M(b.num)) return; const hit=b.num; dlog('klik på takt '+hit);
+  const b=barAt(e.clientX,e.clientY); if(!b||!M(b.num)) return; const hit=b.num; dlog('klik på takt '+hit); if(loopOne&&!playing) endLoopOne();
   if(typeof editMode!=='undefined'&&editMode){ openEditor(hit); return; }
   if(playing&&runAt(hit)&&runAt(hit)===runAt(curM)){ nextEntry(); return; }
   if(playing){ boxAt('barPick',b,'barbox pick'); pickNum=hit; play(hit,true); return; }
@@ -1051,7 +1060,7 @@ document.getElementById('next').onclick=nextEntry; document.getElementById('next
 async function loadSong(x,name){ dlog('indlæs sang '+(name||'')); await osmdReady; stop(); try{ S=parse(x); buildRuns(); }catch(err){ pos.textContent='Kunne ikke læse filen'; return; }
   applySong(); if(!S.title&&name) document.getElementById('ttl').textContent=name; pos.textContent='Takt –'; curM=0;
   curXML=x; await renderScore(); }
-document.getElementById('stop').onclick=()=>{ dlog('knap ■ stop'); stop(); boxAt('barPick',null); pickNum=null; pausedAt=null; playIcon(false); curM=0; pos.textContent='Takt –'; try{ cursorTo(M(Math.max(S.first,+from.value)).start); }catch(e){} };
+document.getElementById('stop').onclick=()=>{ dlog('knap ■ stop'); stop(); endLoopOne(); boxAt('barPick',null); pickNum=null; pausedAt=null; playIcon(false); curM=0; pos.textContent='Takt –'; try{ cursorTo(M(Math.max(S.first,+from.value)).start); }catch(e){} };
 
 // ================= library (IndexedDB on this device) =================
 const DB={ db:null,
