@@ -114,10 +114,15 @@ header.folded #settings{display:none}
 #navrow::-webkit-scrollbar{display:none}
 #navrow button{flex:none;display:flex;align-items:center;gap:5px;padding:6px 11px}
 #navrow .ic{font-size:17px;line-height:1}
-#settings{display:block!important;column-width:290px;column-gap:10px;padding-top:8px;max-height:calc(100dvh - 150px);overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain}
-.sgrp{break-inside:avoid;margin:0 0 10px;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;align-content:flex-start;border:1px solid #e8e2d8;border-radius:10px;padding:6px 12px 10px;background:#fcfbf9}
-.sgrp h4{flex-basis:100%;margin:2px 0 0;font-size:13px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted)}
-.setclose{margin-left:auto}
+#settings{display:block!important;position:absolute;right:10px;top:52px;width:min(460px,calc(100vw - 20px));background:#fff;border:1px solid #ddd6cb;border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.18);padding:6px 14px 14px;z-index:20;max-height:calc(100dvh - 70px);overflow-y:auto}
+#stabs{display:flex;gap:2px;border-bottom:1px solid #eee7dc;margin:0 -6px 8px;padding-bottom:4px;align-items:center;overflow-x:auto;scrollbar-width:none}
+#stabs button{border:0;background:none;padding:8px 9px;border-radius:8px;font-size:14px;white-space:nowrap;color:var(--muted)}
+#stabs button.on{background:#e7effc;color:var(--acc);font-weight:600}
+.setclose{margin-left:auto;font-size:18px!important;color:var(--fg)!important}
+.sgrp{display:none;flex-direction:column;align-items:flex-start;gap:12px}
+.sgrp.on{display:flex}
+.srow{display:flex;gap:18px;flex-wrap:wrap}
+.shelp{margin:2px 0;font-size:13px;color:var(--muted)}
 .sgrp{min-width:0}.sgrp label{max-width:100%;flex-wrap:wrap}.sgrp select{max-width:100%;min-width:0}
 header.folded #settings{display:none!important}
 .panel{scroll-margin-top:calc(var(--hh,60px) + 8px)}
@@ -125,8 +130,8 @@ header.folded #settings{display:none!important}
  #navrow{gap:4px;justify-content:space-between}
  #navrow button{flex-direction:column;gap:1px;padding:4px 6px;min-width:46px}
  #navrow .ic{font-size:20px} #navrow .tx{font-size:11px;display:inline!important}
- #settings{column-count:1;max-height:calc(100dvh - 170px)}
- .sgrp{gap:8px 12px;min-width:0}
+ #settings{right:6px;width:calc(100vw - 12px);top:48px}
+ #stabs button{padding:8px 6px;font-size:13px}
  #tr{max-width:calc(100vw - 130px)}
  #tempo{width:110px} #from,#to{width:4.2em}
 }
@@ -150,34 +155,38 @@ header.folded #settings{display:none!important}
   <button id="btnLink" title="Del et link til sangen ved en bestemt takt med tempo og loop"><span class="ic">🔗</span><span class="tx">Del</span></button>
   </div>
   <input type="file" id="file" multiple accept=".musicxml,.xml,application/vnd.recordare.musicxml+xml" style="display:none">
-  <div id="settings">
-  <div class="sgrp"><h4>👤 Mig</h4>
-  <label>Mit instrument <select id="meInstr"></select></label>
-  <label>Min stemme <select id="meVoice"></select></label>
-  <label><input type="checkbox" id="meOnly"> Vis kun mit instrument</label>
-  <label style="display:none">Sang <select id="song"></select></label>
-  </div>
-  <div class="sgrp"><h4>▶︎ Afspilning</h4>
+  <div id="settings" role="dialog" aria-label="Indstillinger">
+  <div id="stabs" role="tablist">
+    <button data-t="ov" role="tab">▶︎ Øvning</button><button data-t="lyd" role="tab">🔊 Lyd</button><button data-t="vis" role="tab">👁 Visning</button><button data-t="mig" role="tab">🎺 Mit instrument</button>
+    <button id="setClose" class="setclose" title="Luk">✕</button></div>
+  <div class="sgrp" data-t="ov"><p class="shelp">Tempo og hvilke takter du øver.</p>
   <label>Tempo <input type="range" id="tempo" min="50" max="160" value="120"><span id="tv">120</span></label>
+  <div class="srow">
   <label>Fra takt <input type="number" id="from" min="1" value="1"></label>
   <label>til <input type="number" id="to" min="1" value="63"></label>
+  </div>
   <label><input type="checkbox" id="loop"> Loop</label>
   <label><input type="checkbox" id="swing"> Swing</label>
   <label><input type="checkbox" id="count" checked> Indtælling</label>
-  <label><input type="checkbox" id="cues" checked> Spil små noder (stik/forslag)</label>
   </div>
-  <div class="sgrp"><h4>🔊 Lyd og stemning</h4>
+  <div class="sgrp" data-t="lyd"><p class="shelp">Hvordan det lyder, når OnCue spiller.</p>
   <label>Klang <select id="snd"><option value="tp" selected>Trompet</option><option value="fl">Fløjte</option><option value="cl">Klarinet</option><option value="as">Altsax</option><option value="ts">Tenorsax</option><option value="hn">Horn / althorn</option><option value="tb">Basun</option><option value="perc">Slagtøj (rytme)</option><option value="syn">Syntetisk</option></select></label>
   <span id="sndInfo" style="font-size:13px;color:var(--muted)"></span>
-  <label>Stemning <select id="tr"><option value="-2" selected>B♭-trompet / kornet / klarinet</option><option value="-14">B♭ tenorsax / baryton (TC)</option><option value="-9">E♭ altsax / althorn</option><option value="-21">E♭ barytonsax</option><option value="3">E♭ klarinet / E♭ kornet</option><option value="-7">F horn</option><option value="0">C – fløjte / obo / C-trompet / basun / tuba (klingende)</option><option value="12">Piccolofløjte (klinger 8va)</option></select></label>
   <label>🎺 Lydstyrke <input type="range" id="vTp" min="0" max="150" value="100"></label>
   <label>🥁 Metronom-lyd <input type="range" id="vClk" min="0" max="300" value="100"></label>
   <label>Metronom (lyd) <select id="click"><option value="off">Fra</option><option value="all">Alle slag</option><option value="rest" selected>I pauser</option></select></label>
+  <label><input type="checkbox" id="cues" checked> Spil små noder (stik/forslag)</label>
   </div>
-  <div class="sgrp"><h4>👁 Visning</h4>
+  <div class="sgrp" data-t="vis"><p class="shelp">Hvad der vises på noderne.</p>
   <label>Ventilgreb <select id="fing"><option value="off">Fra</option><option value="circ">Cirkler</option><option value="num">Tal</option></select></label>
   <label>Metronom (lys) <select id="blink"><option value="off">Fra</option><option value="on" selected>Til</option></select></label>
-  <button id="setClose" class="setclose">✓ Luk</button>
+  </div>
+  <div class="sgrp" data-t="mig"><p class="shelp">Indstil én gang – så finder OnCue dine stemmer og transponerer rigtigt.</p>
+  <label>Mit instrument <select id="meInstr"></select></label>
+  <label>Min stemme <select id="meVoice"></select></label>
+  <label>Stemning <select id="tr"><option value="-2" selected>B♭-trompet / kornet / klarinet</option><option value="-14">B♭ tenorsax / baryton (TC)</option><option value="-9">E♭ altsax / althorn</option><option value="-21">E♭ barytonsax</option><option value="3">E♭ klarinet / E♭ kornet</option><option value="-7">F horn</option><option value="0">C – fløjte / obo / C-trompet / basun / tuba (klingende)</option><option value="12">Piccolofløjte (klinger 8va)</option></select></label>
+  <label><input type="checkbox" id="meOnly"> Vis kun mit instrument</label>
+  <label style="display:none!important">Sang <select id="song"></select></label>
   </div>
   </div>
   <div id="ttlrow"><button id="prevSong" title="Forrige sang">‹</button><select id="songQuick" aria-label="Sang"></select><button id="nextSong" title="Næste sang">›</button><span id="pagesNav"></span><h1 id="ttl" hidden></h1></div>
@@ -1462,9 +1471,9 @@ if('serviceWorker' in navigator && location.protocol==='https:') navigator.servi
 
 // collapsible settings: folded by default on phones, folds itself when playback starts
 { const H=document.querySelector('header'), G=document.getElementById('gear'), P=document.getElementById('pauses');
-  const setFold=f=>{ H.classList.toggle('folded',f); G.setAttribute('aria-expanded',String(!f)); if(P) P.classList.toggle('folded',f&&innerWidth<=700);
+  const setFold=f=>{ H.classList.toggle('folded',f); G.setAttribute('aria-expanded',String(!f)); 
     try{ localStorage.setItem('na_fold',f?'1':'0'); }catch(e){} requestAnimationFrame(()=>{ if(typeof setHH==='function') setHH(); }); };
-  let f0=innerWidth<=700; try{ const v=localStorage.getItem('na_fold'); if(v!=null) f0=v==='1'; }catch(e){}
+  const f0=true; // the settings are a pop-over now: always start closed
   setFold(f0); G.onclick=()=>setFold(!H.classList.contains('folded'));
   document.getElementById('play').addEventListener('click',()=>{ if(innerWidth<=700) setFold(true); }); }
 
@@ -1478,6 +1487,12 @@ if('serviceWorker' in navigator && location.protocol==='https:') navigator.servi
   const step=d=>{ const o=[...main.options].filter(o=>o.value!==''||main.options.length===1); if(!o.length) return;
     let i=o.findIndex(x=>x.value===main.value); i=(i+d+o.length)%o.length; go(o[i].value); };
   document.getElementById('prevSong').onclick=()=>step(-1); document.getElementById('nextSong').onclick=()=>step(1); }
+{ const T=document.getElementById('settings'), H=document.querySelector('header'), G=document.getElementById('gear');
+  const show=t=>{ T.querySelectorAll('[data-t]').forEach(e=>e.classList.toggle('on',e.dataset.t===t)); try{ localStorage.setItem('na_stab',t); }catch(e){} };
+  let t0='ov'; try{ t0=localStorage.getItem('na_stab')||(ME.get().instr?'ov':'mig'); }catch(e){} show(t0);
+  document.querySelectorAll('#stabs [data-t]').forEach(b=>b.onclick=()=>show(b.dataset.t));
+  document.addEventListener('pointerdown',e=>{ if(H.classList.contains('folded')) return; if(T.contains(e.target)||G.contains(e.target)) return; G.click(); },true);
+  document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&!H.classList.contains('folded')){ G.click(); e.stopImmediatePropagation(); } },true); }
 // a page (Import, Profil, Greb …) that opens folds the settings away and is scrolled into view below the header
 { const H=document.querySelector('header'), G=document.getElementById('gear');
   document.getElementById('setClose').onclick=()=>{ if(!H.classList.contains('folded')) G.click(); };
