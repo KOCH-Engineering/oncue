@@ -234,6 +234,14 @@ body.ed-open #score{padding-bottom:60vh}
 #tlSegs{position:absolute;left:0;right:0;top:5px;height:8px;display:flex;gap:1px;border-radius:4px;overflow:hidden}
 #tlSegs i{display:block;height:100%;background:#9db8e8}#tlSegs i.r{background:#d9d3c9}#tlSegs i.done{background:var(--acc)}#tlSegs i.r.done{background:#a8a196}
 #tlPos{position:absolute;top:1px;width:4px;height:16px;border-radius:2px;background:#1d1b18;transform:translateX(-2px);transition:left .25s;display:none}
+/* ---- the open song as readable text; the list opens on tap */
+#songBtn{position:relative;flex:1 1 auto;min-width:0;display:grid;grid-template-columns:1fr auto;grid-template-rows:auto auto;column-gap:6px;align-items:center;padding:3px 8px;border-radius:10px;cursor:pointer}
+#songBtn:hover{background:#f3f0ea}
+#sbT{grid-column:1;font-size:15.5px;font-weight:700;line-height:1.2;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;word-break:break-word}
+#sbS{grid-column:1;font-size:12.5px;color:var(--muted);line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sbchev{grid-column:2;grid-row:1/3;color:var(--muted)}
+#songBtn select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:16px}
+@media(min-width:701px){ #songBtn{flex:0 1 560px} }
 /* ---- new top: icons, chip, avatar, menus */
 .ico{display:block}
 header .bar button{display:inline-flex;align-items:center;justify-content:center;min-width:44px;height:44px;padding:0 10px}
@@ -243,7 +251,7 @@ header .bar button{display:inline-flex;align-items:center;justify-content:center
 #tempoChip .q{font-family:serif;font-size:18px}
 .avatar{width:38px!important;min-width:38px!important;height:38px!important;border-radius:19px!important;padding:0!important;border:0!important;background:#e7effc!important;color:var(--acc)!important;font-weight:700;font-size:14px}
 #ttlrow button{display:inline-flex;align-items:center;justify-content:center}
-#prevSong,#nextSong{border:0!important;background:none!important;width:34px!important}
+#prevSong,#nextSong{border:0!important;background:none!important;width:28px!important;min-width:28px!important;padding:0!important}
 #btnMore,#btnAdd{width:40px!important;height:38px!important;border-radius:10px}
 #btnAdd{background:var(--acc);border-color:var(--acc);color:#fff}
 .popmenu{position:fixed;z-index:30;width:min(300px,calc(100vw - 16px));background:#fff;border-radius:14px;box-shadow:0 12px 32px rgba(0,0,0,.22);padding:6px 0}
@@ -308,7 +316,7 @@ header .bar button{display:inline-flex;align-items:center;justify-content:center
   <label style="display:none!important">Sang <select id="song"></select></label>
   </div>
   </div>
-  <div id="ttlrow"><button id="prevSong" aria-label="Forrige sang"><svg class="ico" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button><select id="songQuick" aria-label="Sang"></select><button id="nextSong" aria-label="Næste sang"><svg class="ico" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></button><span id="pagesNav"></span><h1 id="ttl" hidden></h1><button id="btnMore" aria-label="Sangens menu" aria-haspopup="menu" aria-expanded="false"><svg class="ico" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg></button><button id="btnAdd" class="primary" aria-label="Tilføj sang" title="Tilføj sang"><svg class="ico" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button></div>
+  <div id="ttlrow"><button id="prevSong" aria-label="Forrige sang"><svg class="ico" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button><div id="songBtn"><span id="sbT">–</span><span id="sbS"></span><svg class="ico sbchev" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg><select id="songQuick" aria-label="Vælg sang"></select></div><button id="nextSong" aria-label="Næste sang"><svg class="ico" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></button><span id="pagesNav"></span><h1 id="ttl" hidden></h1><button id="btnMore" aria-label="Sangens menu" aria-haspopup="menu" aria-expanded="false"><svg class="ico" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg></button><button id="btnAdd" class="primary" aria-label="Tilføj sang" title="Tilføj sang"><svg class="ico" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button></div>
   <div id="tline" aria-label="Sangen: blå = du spiller, grå = pause. Tryk for at springe" role="slider"><div id="tlSegs"></div><i id="tlPos"></i></div>
   <div id="pbar" hidden><div id="pfill"></div><span id="ptxt"></span></div>
 </header>
@@ -1745,6 +1753,18 @@ if('serviceWorker' in navigator && location.protocol==='https:') navigator.servi
   document.querySelectorAll('#stabs [data-t]').forEach(b=>b.onclick=()=>show(b.dataset.t));
   document.addEventListener('pointerdown',e=>{ if(H.classList.contains('folded')) return; if(T.contains(e.target)||G.contains(e.target)) return; G.click(); },true);
   document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&!H.classList.contains('folded')){ G.click(); e.stopImmediatePropagation(); } },true); }
+// ---- song row text: title, then arranger/composer and your part in small type
+function niceCase(t){ return (t&&t.length>8&&t===t.toUpperCase()&&/[A-ZÆØÅ]{4}/.test(t))?t.toLowerCase().replace(/(^|[\s\-–(])(\p{L})/gu,(m,a,b)=>a+b.toUpperCase()):t; }
+function songMeta(){ const out={}; try{ const d=new DOMParser().parseFromString(curXML||'','application/xml');
+    for(const c of d.querySelectorAll('identification creator')){ const t=c.getAttribute('type'); if(t&&!out[t]) out[t]=c.textContent.trim(); }
+    out.wt=d.querySelector('work-title')?.textContent.trim()||d.querySelector('movement-title')?.textContent.trim()||''; }catch(e){} return out; }
+function updateSongBtn(){ const cur=LIB.find(x=>x.id===curId), m=songMeta();
+  let title=cur?cur.title:(m.wt||S.title||'Demo'); title=niceCase(title||'');
+  const part=cur?[voiceOf(cur),instrOf(cur)].filter(Boolean).join(' ').toLowerCase():(S.pn||'');
+  const arr=m.arranger?(/^arr/i.test(m.arranger)?m.arranger:'Arr. '+m.arranger):'', comp=m.composer||'';
+  $('sbT').textContent=title; $('sbS').textContent=[arr||comp,part].filter(Boolean).join(' · ');
+  $('songBtn').title=title+(arr||comp?' – '+(arr||comp):''); }
+new MutationObserver(()=>setTimeout(updateSongBtn,0)).observe(document.getElementById('score'),{childList:true});
 // ---- timeline under the song row
 { const T=$('tline'), G=$('tlSegs'), P=$('tlPos'); let segs=[], tot=0, last=-1;
   function build(){ G.innerHTML=''; segs=[]; tot=0; if(!S||!S.measures||!S.measures.length){ T.hidden=true; return; } T.hidden=false;
