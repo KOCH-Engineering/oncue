@@ -289,6 +289,8 @@ rect.barbox{pointer-events:none;outline:none!important}
 rect.barbox.pick{fill:rgba(30,142,62,.07);stroke:#1e8e3e;stroke-width:3;transition:opacity 1s}
 rect.barbox.hov{fill:rgba(31,95,196,.10);stroke:rgba(31,95,196,.35);stroke-width:1.5}
 rect.barbox.fade{opacity:0}
+#staleBar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom));z-index:70;display:flex;align-items:center;gap:12px;background:#1d1b18;color:#fff;padding:10px 12px 10px 16px;border-radius:14px;box-shadow:0 8px 24px rgba(0,0,0,.25);font-size:15px;white-space:nowrap}
+#staleBar button{border:0;background:var(--acc);color:#fff;font-weight:600;border-radius:10px;height:36px;padding:0 14px}
 /* ---- new top: icons, chip, avatar, menus */
 .ico{display:block}
 header .bar button{display:inline-flex;align-items:center;justify-content:center;min-width:44px;height:44px;padding:0 10px}
@@ -2046,12 +2048,18 @@ function closePages(){ if(Date.now()-pgOpenT<1500) return; for(const id of FULL)
 // build info, plus a red dot when GitHub has built a newer image that the server hasn't pulled yet
 function showVer(){ fetch('/api/version',{cache:'no-store'}).then(r=>r.json()).then(v=>{const e=document.getElementById('ver');if(!e)return;
 e.textContent='Build '+v.build+(v.date?' · '+v.date:'')+' · ';const a=document.createElement('a');a.textContent='sha-'+v.short;a.title='Samme nummer som i Portainer → Containers → Image (…oncue:sha-'+v.short+'…)';a.style.color='inherit';
-if(v.url){a.href=v.url;a.target='_blank';}e.appendChild(a);
+if(v.url){a.href=v.url;a.target='_blank';}e.appendChild(a); if(!APP_SHA.startsWith('__')&&v.sha&&v.sha.slice(0,7)!==APP_SHA.slice(0,7)){ const o=document.createElement('span'); o.textContent=' (siden: sha-'+APP_SHA.slice(0,7)+')'; o.style.color='#b3261e'; e.appendChild(o); }
 
 if(v.update){const d=document.createElement('a');d.href='https://github.com/KOCH-Engineering/oncue/commit/'+v.latest;d.target='_blank';
 d.title='GitHub har bygget en nyere version ('+v.latest+'), som serveren ikke har hentet endnu. Portainer → Stacks → oncue → Pull and redeploy';
 d.style.cssText='display:inline-flex;align-items:center;gap:4px;margin-left:8px;color:#d93025;text-decoration:none;font-weight:600';
 d.innerHTML='<span style="width:9px;height:9px;border-radius:50%;background:#d93025;display:inline-block"></span>ny version '+v.latest;e.appendChild(d);} else if(v.checked){const k=document.createElement('span');k.textContent=' ✓ nyeste';k.title='Serveren kører den seneste version fra GitHub';k.style.color='#1e8e3e';e.appendChild(k);} }).catch(()=>{}); }
-showVer(); setInterval(showVer,5*60*1000);
+const APP_SHA='__ONCUE_SHA__'; // filled in when the image is built
+// the code in this page is older than what the server runs (a cached page): offer a reload
+function staleCheck(v){ if(!v||!v.sha||v.sha==='dev'||APP_SHA.startsWith('__')) return; if(v.sha.slice(0,7)===APP_SHA.slice(0,7)) return;
+  if(document.getElementById('staleBar')) return; const b=document.createElement('div'); b.id='staleBar';
+  b.innerHTML='<span>Der er en ny version af OnCue</span><button>Genindlæs</button>'; b.querySelector('button').onclick=()=>{ dlog('genindlæs til ny version'); location.reload(); }; document.body.appendChild(b); }
+{ const sv=showVer; showVer=function(){ sv(); fetch('/api/version',{cache:'no-store'}).then(r=>r.json()).then(staleCheck).catch(()=>{}); }; }
+showVer(); setInterval(showVer,5*60*1000); document.addEventListener('visibilitychange',()=>{ if(!document.hidden) showVer(); });
 </script>
 </body></html>

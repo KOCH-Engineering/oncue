@@ -1201,4 +1201,15 @@ async def debuglog(request: Request):
     return {"ok": True}
 
 
+
+@app.middleware("http")
+async def _no_stale_app(request, call_next):
+    """The app files must never be served from an old browser cache – otherwise an iPhone keeps running yesterday's
+    code while the footer (asked live from the server) shows today's version."""
+    resp = await call_next(request)
+    pth = request.url.path
+    if not pth.startswith("/api/") and (pth.endswith("/") or pth.endswith((".html", ".js", ".json", ".webmanifest", ".css"))):
+        resp.headers["Cache-Control"] = "no-cache, must-revalidate"
+    return resp
+
 app.mount("/", StaticFiles(directory=STATIC, html=True), name="static")
