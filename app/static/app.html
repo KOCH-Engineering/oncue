@@ -1853,6 +1853,16 @@ function updateSongBtn(){ const cur=LIB.find(x=>x.id===curId), m=songMeta();
   $('songBtn').title=title+(arr||comp?' – '+(arr||comp):''); }
 new MutationObserver(()=>setTimeout(updateSongBtn,0)).observe(document.getElementById('score'),{childList:true});
 new MutationObserver(()=>setNumOff()).observe(document.getElementById('score'),{childList:true});
+// title, arranger/composer and part of a song for lists (creators read from its MusicXML, cached)
+const CRE={};
+function creatorsOf(s){ if(!s||!s.xml) return {}; const k=s.id+':'+s.xml.length; if(CRE[k]) return CRE[k]; const o={};
+  for(const m of s.xml.matchAll(/<creator[^>]*type="(composer|arranger|lyricist)"[^>]*>([^<]*)</g)) if(!o[m[1]]) o[m[1]]=m[2].trim(); return CRE[k]=o; }
+function songInfo(id,fallbackTitle,fallbackSub){ const s=LIB.find(x=>x.id===id);
+  if(!s){ const [tt,who]=splitTitle(fallbackTitle); return {t:niceCase(tt),sub:[niceCase(who),fallbackSub].filter(Boolean).join(' · ')}; }
+  let [tt,who]=splitTitle(s.title||'Uden titel'); const c=creatorsOf(s);
+  const arr=c.arranger?(/^arr/i.test(c.arranger)?c.arranger:'Arr. '+c.arranger):'';
+  const part=voiceOf(s)?voiceOf(s)+' stemme':''; // the instrument is the group heading
+  return {t:niceCase(tt),sub:[arr||c.composer||niceCase(who),part].filter(Boolean).join(' · ')}; }
 // ---- song picker: a pop-up list instead of the browser's dropdown
 { const SS=$('songSheet'), L=$('ssList'), Q=$('ssQ'), main=$('song');
   const ck='<svg class="ico ck" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>';
@@ -1860,7 +1870,7 @@ new MutationObserver(()=>setNumOff()).observe(document.getElementById('score'),{
     const add=(o,label)=>{ if(!o.value&&LIB.length) return; const txt=o.textContent.replace(/^—\s*|\s*—$/g,''); if(q&&!txt.toLowerCase().includes(q)) return;
       if(label!==grp){ grp=label; if(label){ const h=document.createElement('p'); h.className='ssg'; h.textContent=label; L.appendChild(h); } }
       const [t,...rest]=txt.split(' – '); const b=document.createElement('button'); b.className='ssi'+(o.value===main.value?' on':'');
-      b.innerHTML='<span><b></b><small></small></span>'+(o.value===main.value?ck:''); const [tt,who]=splitTitle(t); b.querySelector('b').textContent=niceCase(tt); b.querySelector('small').textContent=[niceCase(who),rest.join(' – ')].filter(Boolean).join(' · ');
+      b.innerHTML='<span><b></b><small></small></span>'+(o.value===main.value?ck:''); const info=songInfo(o.value,t,rest.join(' – ')); b.querySelector('b').textContent=info.t; b.querySelector('small').textContent=info.sub;
       b.onclick=()=>{ SS.hidden=true; if(main.value!==o.value){ main.value=o.value; main.dispatchEvent(new Event('change')); } }; L.appendChild(b); };
     for(const c of main.children){ if(c.tagName==='OPTGROUP') for(const o of c.children) add(o,c.label); else add(c,''); }
     if(!L.children.length) L.innerHTML='<p class="ssg">Ingen sange matcher</p>'; };
