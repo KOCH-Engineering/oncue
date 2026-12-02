@@ -114,19 +114,20 @@ header.folded #settings{display:none}
 #navrow::-webkit-scrollbar{display:none}
 #navrow button{flex:none;display:flex;align-items:center;gap:5px;padding:6px 11px}
 #navrow .ic{font-size:17px;line-height:1}
-#settings{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:10px;align-items:start;padding-top:8px;max-height:calc(100dvh - 150px);overflow-y:auto;overscroll-behavior:contain}
-.sgrp{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;align-content:flex-start;border:1px solid #e8e2d8;border-radius:10px;padding:6px 12px 10px;background:#fcfbf9}
+#settings{display:block!important;column-width:290px;column-gap:10px;padding-top:8px;max-height:calc(100dvh - 150px);overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain}
+.sgrp{break-inside:avoid;margin:0 0 10px;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;align-content:flex-start;border:1px solid #e8e2d8;border-radius:10px;padding:6px 12px 10px;background:#fcfbf9}
 .sgrp h4{flex-basis:100%;margin:2px 0 0;font-size:13px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted)}
-.setclose{grid-column:1/-1;margin:0;text-align:right}
+.setclose{margin-left:auto}
+.sgrp{min-width:0}.sgrp label{max-width:100%;flex-wrap:wrap}.sgrp select{max-width:100%;min-width:0}
 header.folded #settings{display:none!important}
 .panel{scroll-margin-top:calc(var(--hh,60px) + 8px)}
 @media(max-width:700px){
  #navrow{gap:4px;justify-content:space-between}
  #navrow button{flex-direction:column;gap:1px;padding:4px 6px;min-width:46px}
  #navrow .ic{font-size:20px} #navrow .tx{font-size:11px;display:inline!important}
- #settings{grid-template-columns:minmax(0,1fr);max-height:calc(100dvh - 170px)}
+ #settings{column-count:1;max-height:calc(100dvh - 170px)}
  .sgrp{gap:8px 12px;min-width:0}
- .sgrp label{max-width:100%;flex-wrap:wrap} .sgrp select{max-width:100%} #tr{max-width:calc(100vw - 130px)}
+ #tr{max-width:calc(100vw - 130px)}
  #tempo{width:110px} #from,#to{width:4.2em}
 }
 </style></head><body>
@@ -176,8 +177,8 @@ header.folded #settings{display:none!important}
   <div class="sgrp"><h4>👁 Visning</h4>
   <label>Ventilgreb <select id="fing"><option value="off">Fra</option><option value="circ">Cirkler</option><option value="num">Tal</option></select></label>
   <label>Metronom (lys) <select id="blink"><option value="off">Fra</option><option value="on" selected>Til</option></select></label>
+  <button id="setClose" class="setclose">✓ Luk</button>
   </div>
-  <p class="setclose"><button id="setClose">✓ Luk indstillinger</button></p>
   </div>
   <div id="ttlrow"><button id="prevSong" title="Forrige sang">‹</button><select id="songQuick" aria-label="Sang"></select><button id="nextSong" title="Næste sang">›</button><span id="pagesNav"></span><h1 id="ttl" hidden></h1></div>
   <div id="pbar" hidden><div id="pfill"></div><span id="ptxt"></span></div>
