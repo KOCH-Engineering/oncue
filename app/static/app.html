@@ -288,7 +288,7 @@ header .bar button{display:inline-flex;align-items:center;justify-content:center
   </div>
   </details>
   <div id="codeRow" class="grid" hidden><label class="blk">Orkesterkode (fra dirigenten eller bestyrelsen) <input id="code" autocomplete="off"></label></div>
-  <p class="gorow"><button id="impGo" class="primary">Genkend noder</button> <button id="btnMusicXml">Åbn MusicXML-fil i stedet</button></p>
+  <p class="gorow"><button id="impGo" class="primary">Scan</button> <button id="btnMusicXml">Åbn MusicXML-fil i stedet</button></p>
   <p id="impStatus" class="small"></p>
   <div id="impShare">
   <h2 style="margin-top:18px">Hent en delt sang</h2>
@@ -1178,7 +1178,7 @@ let PAGES=[];
 function addPages(list){ for(const f of list){ if(!f) continue; if(!/^image\/|pdf$/.test(f.type)&&!/\.(pdf|jpe?g|png|heic|webp)$/i.test(f.name)) { setStatus('⚠️ '+f.name+' er hverken et billede eller en PDF',true); continue; }
     const e={f,url:f.type.startsWith('image/')?URL.createObjectURL(f):null}; PAGES.push(e); if(!e.url) loadPdfThumbs(e); }
   if(!$('impTitle').value&&PAGES.length&&/pdf$/i.test(PAGES[0].f.type||PAGES[0].f.name)) $('impTitle').value=PAGES[0].f.name.replace(/\.[^.]+$/,'').replace(/[_-]+/g,' ').replace(/^(IMG|Screenshot|Skærmbillede|image)\b.*$/i,'').trim();
-  drawPages(); impSum(); impState(); }
+  drawPages(); impSum(); impState(); const n=PAGES.length; $('impGo').textContent=n>1?'Scan '+n+' sider':'Scan'; }
 async function loadPdfThumbs(e){ try{ const fd=new FormData(); fd.append('file',e.f,e.f.name);
     const r=await fetch('api/pdfthumbs',{method:'POST',body:fd,headers:{'X-Access-Code':$('code').value.trim()}});
     if(!r.ok) throw new Error((await r.json().catch(()=>({detail:r.statusText}))).detail);
@@ -1275,8 +1275,8 @@ $('impGo').onclick=async()=>{
       // while the server restarts (e.g. an automatic update) keep waiting – the job is kept on disk and resumes
       if(!q||q.status>=500){ if(Date.now()-t0>45*60*1000) throw new Error('Serveren svarer ikke – prøv igen senere.');
         setStatus('Serveren genstarter (måske en opdatering) – venter, genkendelsen fortsætter bagefter… ('+Math.round((Date.now()-t0)/1000)+' s)'); continue; }
-      if(q.status===404) throw new Error('Serveren er blevet genstartet (måske en ny version af OnCue), så genkendelsen blev afbrudt. Dine sider er her stadig – tryk Genkend noder igen.');
-      if(!q.ok) throw new Error('Mistede forbindelsen til serveren ('+q.status+') – tryk Genkend noder igen.');
+      if(q.status===404) throw new Error('Serveren er blevet genstartet (måske en ny version af OnCue), så genkendelsen blev afbrudt. Dine sider er her stadig – tryk Scan igen.');
+      if(!q.ok) throw new Error('Mistede forbindelsen til serveren ('+q.status+') – tryk Scan igen.');
       const j=await q.json(); setStatus(j.msg+' ('+Math.round((Date.now()-t0)/1000)+' s)');
       if(j.state==='error') throw new Error(j.msg);
       if(j.state==='done'){
