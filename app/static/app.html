@@ -247,12 +247,22 @@ body.ed-open #score{padding-bottom:60vh}
 #tlPos{position:absolute;top:1px;width:4px;height:16px;border-radius:2px;background:#1d1b18;transform:translateX(-2px);transition:left .25s;display:none}
 /* ---- the open song as readable text; the list opens on tap */
 #songBtn{position:relative;flex:1 1 auto;margin-left:-4px;min-width:0;display:grid;grid-template-columns:minmax(0,max-content) auto;justify-content:start;grid-template-rows:auto auto;column-gap:6px;align-items:center;padding:3px 8px;border-radius:10px;cursor:pointer}
-#songBtn:hover{background:#f3f0ea}
-#sbT{grid-column:1;font-size:15.5px;font-weight:700;line-height:1.2;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;word-break:break-word}
+@media(hover:hover){ #songBtn:hover{background:#f3f0ea} }
+#sbT{grid-column:1;font-size:15px;font-weight:700;line-height:1.2;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;word-break:break-word}
 #sbS{grid-column:1;font-size:12.5px;color:var(--muted);line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sbchev{grid-column:2;grid-row:1/3;color:var(--muted)}
 #songBtn select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:16px}
 @media(min-width:701px){ #songBtn{flex:0 1 560px} }
+/* ---- song picker */
+#songSheet{position:fixed;inset:0;z-index:40}
+.sheet.songs{max-height:82vh;display:flex;flex-direction:column}
+.sssearch{padding:0 12px 6px}.sssearch input{width:100%;box-sizing:border-box;height:40px;border-radius:10px;border:0;background:#f1ede6;padding:0 12px;font-size:16px}
+.sslist{overflow-y:auto;overscroll-behavior:contain;padding:0 4px 8px}
+.ssg{margin:10px 12px 4px;font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.5px;color:var(--muted)}
+.ssi{display:flex;align-items:center;gap:10px;width:100%;min-height:50px;border:0;background:none;text-align:left;padding:6px 12px;border-radius:10px;font-size:15.5px;color:var(--fg,#1d1b18)}
+.ssi:hover{background:#f3f0ea}.ssi span{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.25}.ssi small{color:var(--muted);font-size:12.5px}
+.ssi.on{background:#e7effc}.ssi.on b{color:var(--acc)}.ssi .ck{color:var(--acc);flex:none}
+#songBtn select{display:none}
 /* ---- new top: icons, chip, avatar, menus */
 .ico{display:block}
 header .bar button{display:inline-flex;align-items:center;justify-content:center;min-width:44px;height:44px;padding:0 10px}
@@ -339,6 +349,13 @@ header .bar button{display:inline-flex;align-items:center;justify-content:center
   <button id="btnInfo" role="menuitem" class="mitem"><svg class="ico" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 10 5-10 5L2 7z"/><path d="m2 17 10 5 10-5"/><path d="m2 12 10 5 10-5"/></svg><span><b>Andre stemmer og info</b><small>Se de andre stemmer i dine pauser · slet sangen</small></span></button>
   <button id="btnGrb" role="menuitem" class="mitem"><svg class="ico" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 11V6a2 2 0 0 0-4 0"/><path d="M14 10V4a2 2 0 0 0-4 0v2"/><path d="M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg><span><b>Grebstabel</b><small>Ventilgreb og skalaer</small></span></button>
 </div>
+<div id="songSheet" hidden><div class="sheetbg"></div>
+  <div class="sheet songs" role="dialog" aria-label="Vælg sang">
+  <div class="grab"></div>
+  <div class="sheethd"><h2>Vælg sang</h2><button id="ssClose" aria-label="Luk"><svg class="ico" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
+  <div class="sssearch"><input id="ssQ" type="search" placeholder="Søg" autocomplete="off"></div>
+  <div id="ssList" class="sslist"></div>
+  </div></div>
 <div id="addSheet" hidden><div class="sheetbg"></div>
   <div class="sheet" role="dialog" aria-label="Tilføj sang">
   <div class="grab"></div>
@@ -1836,6 +1853,20 @@ function updateSongBtn(){ const cur=LIB.find(x=>x.id===curId), m=songMeta();
   $('songBtn').title=title+(arr||comp?' – '+(arr||comp):''); }
 new MutationObserver(()=>setTimeout(updateSongBtn,0)).observe(document.getElementById('score'),{childList:true});
 new MutationObserver(()=>setNumOff()).observe(document.getElementById('score'),{childList:true});
+// ---- song picker: a pop-up list instead of the browser's dropdown
+{ const SS=$('songSheet'), L=$('ssList'), Q=$('ssQ'), main=$('song');
+  const ck='<svg class="ico ck" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>';
+  const draw=()=>{ const q=Q.value.trim().toLowerCase(); L.innerHTML=''; let grp=null;
+    const add=(o,label)=>{ if(!o.value&&LIB.length) return; const txt=o.textContent.replace(/^—\s*|\s*—$/g,''); if(q&&!txt.toLowerCase().includes(q)) return;
+      if(label!==grp){ grp=label; if(label){ const h=document.createElement('p'); h.className='ssg'; h.textContent=label; L.appendChild(h); } }
+      const [t,...rest]=txt.split(' – '); const b=document.createElement('button'); b.className='ssi'+(o.value===main.value?' on':'');
+      b.innerHTML='<span><b></b><small></small></span>'+(o.value===main.value?ck:''); const [tt,who]=splitTitle(t); b.querySelector('b').textContent=niceCase(tt); b.querySelector('small').textContent=[niceCase(who),rest.join(' – ')].filter(Boolean).join(' · ');
+      b.onclick=()=>{ SS.hidden=true; if(main.value!==o.value){ main.value=o.value; main.dispatchEvent(new Event('change')); } }; L.appendChild(b); };
+    for(const c of main.children){ if(c.tagName==='OPTGROUP') for(const o of c.children) add(o,c.label); else add(c,''); }
+    if(!L.children.length) L.innerHTML='<p class="ssg">Ingen sange matcher</p>'; };
+  $('songBtn').addEventListener('click',e=>{ e.preventDefault(); Q.value=''; draw(); SS.hidden=false; const on=L.querySelector('.on'); if(on) on.scrollIntoView({block:'center'}); });
+  Q.addEventListener('input',draw); $('ssClose').onclick=()=>SS.hidden=true; SS.querySelector('.sheetbg').onclick=()=>SS.hidden=true;
+  document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&!SS.hidden){ SS.hidden=true; e.stopImmediatePropagation(); } },true); }
 // ---- timeline under the song row
 { const T=$('tline'), G=$('tlSegs'), P=$('tlPos'); let segs=[], tot=0, last=-1;
   function build(){ G.innerHTML=''; segs=[]; tot=0; if(!S||!S.measures||!S.measures.length){ T.hidden=true; return; } T.hidden=false;
