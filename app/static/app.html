@@ -247,6 +247,7 @@ header .bar button{display:inline-flex;align-items:center;justify-content:center
 <div id="moreMenu" class="popmenu" role="menu" aria-label="Sangens menu" hidden>
   <p class="mhd" id="moreTtl">Sangen</p>
   <button id="btnEdit" role="menuitem" class="mitem"><svg class="ico" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.17 6.81a1 1 0 0 0-3.99-3.99L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z"/></svg><span><b>Ret noder</b><small>Ret takter, der er genkendt forkert</small></span></button>
+  <button id="btnAnalyse" role="menuitem" class="mitem"><svg class="ico" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><span><b>Analysér noderne</b><small>Find takter, der nok er læst forkert</small></span></button>
   <button id="btnLink" role="menuitem" class="mitem"><svg class="ico" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" x2="15.42" y1="13.51" y2="17.49"/><line x1="15.41" x2="8.59" y1="6.51" y2="10.49"/></svg><span><b>Del</b><small>Link, QR-kode, e-mail eller SMS</small></span></button>
   <button id="btnInfo" role="menuitem" class="mitem"><svg class="ico" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 10 5-10 5L2 7z"/><path d="m2 17 10 5 10-5"/><path d="m2 12 10 5 10-5"/></svg><span><b>Andre stemmer og info</b><small>Se de andre stemmer i dine pauser · slet sangen</small></span></button>
   <button id="btnGrb" role="menuitem" class="mitem"><svg class="ico" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 11V6a2 2 0 0 0-4 0"/><path d="M14 10V4a2 2 0 0 0-4 0v2"/><path d="M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg><span><b>Grebstabel</b><small>Ventilgreb og skalaer</small></span></button>
@@ -453,7 +454,7 @@ addEventListener('unhandledrejection',e=>dlog('FEJL '+(e.reason&&e.reason.messag
 const STEP={C:0,D:2,E:4,F:5,G:7,A:9,B:11};
 function parse(xml){
   const d=new DOMParser().parseFromString(xml,'application/xml');
-  let div=4, beats=4, bq=1, t=0, mrLeft=0, grp=0, graces=[]; let swOn=false, swAny=false; const measures=[], notes=[], busy=new Set(); let open=null;
+  let div=4, beats=4, bq=1, t=0, mrLeft=0, grp=0, graces=[], lastT=null; let swOn=false, swAny=false; const measures=[], notes=[], busy=new Set(); let open=null;
   for(const m of d.querySelectorAll('part:first-of-type > measure')){ // only my part (other parts may be shown as extra staves)
     const num=+m.getAttribute('number');
     const dv=m.querySelector('divisions'); if(dv) div=+dv.textContent;
@@ -467,12 +468,19 @@ function parse(xml){
       if(n.tagName==='backup'){ cur-=(+n.querySelector('duration').textContent)/div; open=null; continue; }
       if(n.tagName==='forward'){ cur+=(+n.querySelector('duration').textContent)/div; maxCur=Math.max(maxCur,cur); continue; }
       if(n.tagName!=='note') continue;
-      if(n.querySelector('chord')) continue;
+      if(n.querySelector('chord')){ // a note sounding together with the one before (double stop / divisi): play it too
+        const cp=n.querySelector('pitch'); if(!cp||n.querySelector('grace')||n.querySelector('rest')||lastT==null) continue;
+        const cm=12*(+cp.querySelector('octave').textContent+1)+STEP[cp.querySelector('step').textContent]+(+(cp.querySelector('alter')?.textContent||0));
+        const cd=(+n.querySelector('duration').textContent)/div, ccue=!!(n.querySelector('cue')||n.querySelector('type[size=cue]')||n.getAttribute('size')==='cue');
+        const tied=n.querySelector('tie[type=stop]')&&notes.slice(-12).reverse().find(x=>x.midi===cm&&Math.abs(x.t+x.dur-lastT)<1e-3);
+        if(tied) tied.dur+=cd; else notes.push({t:lastT,dur:cd,midi:cm,m:num,acc:!!n.querySelector('accent'),cue:ccue,chord:true});
+        continue; }
       if(n.querySelector('grace')){ // small ornament notes: played just before the next note, time taken from the note before
         const gp=n.querySelector('pitch'); if(!gp) continue;
         const gt={'16th':0.25,'32nd':0.125,'eighth':0.25}[n.querySelector('type')?.textContent]||0.25;
         graces.push({midi:12*(+gp.querySelector('octave').textContent+1)+STEP[gp.querySelector('step').textContent]+(+(gp.querySelector('alter')?.textContent||0)),len:gt}); continue; }
       const dur=(+n.querySelector('duration').textContent)/div; // in quarters
+      lastT=cur;
       const p=n.querySelector('pitch');
       if(n.querySelector('rest')){ cur+= n.querySelector('rest').getAttribute('measure')==='yes'? beats : dur; maxCur=Math.max(maxCur,cur); open=null; continue; }
       const midi=12*(+p.querySelector('octave').textContent+1)+STEP[p.querySelector('step').textContent]+(+(p.querySelector('alter')?.textContent||0));
@@ -737,7 +745,7 @@ async function play(startAt,noCount,quick,atBeat){
     let d=n.dur; if(n.m===b) d=Math.min(d,m.start+m.beats-n.t);
     const Wm=(S.swingSections&&!m.sw)?(x=>x):W; const q0=n.t-m.start, q=off[n.m]+Wm(q0), dq=Wm(q0+d)-Wm(q0);
     const st=t0+q*spq; if(!fut(st)) continue; if(n.cue) cueVoice(n.midi+tr,st,dq*spq); else voice(n.midi+tr,st,dq*spq,n.acc);
-    timers.push(setTimeout(()=>cursorTo(n.t),(st-ac.currentTime)*1000)); }
+    if(!n.chord) timers.push(setTimeout(()=>cursorTo(n.t),(st-ac.currentTime)*1000)); }
   const clk=document.getElementById('click').value;
   mt=list.map(m=>{ const sh=short(m); const t1=t0+(off[m.num]+(sh?m.beats-m.bq:0))*spq; return {num:m.num,t1,t2:t1+(sh?m.bq:m.beats)*spq,sh}; });
   const bl=document.getElementById('blink').value;
@@ -1312,29 +1320,43 @@ $('impGo').onclick=async()=>{
 let editMode=false;
 function setEdit(on){ editMode=on; $('btnEdit').classList.toggle('primary',on); $('edHint').hidden=!on; if(!on) $('ed').hidden=true; showSuspects(); markBad(); }
 let susI=0;
-function showSuspects(){ const box=$('edSus'); if(!box) return; box.innerHTML=''; const bad=S.measures.filter(m=>m.bad);
-  if(!bad.length){ box.innerHTML='<span class="small">✓ Alle takter har den rigtige længde.</span>'; return; }
+function showSuspects(){ const box=$('edSus'); if(!box) return; box.innerHTML=''; const a=analyse();
+  const nums=[...new Set([...a.len,...a.range])].sort((x,y)=>x-y), bad=nums.map(n=>S.measures.find(m=>m.num===n)).filter(Boolean);
+  if(!bad.length){ box.innerHTML='<span class="small">✓ Ingen fejl fundet – længden passer i alle takter'+(a.range?'':'')+'.</span>'; return; }
   susI=Math.min(susI,bad.length-1);
   const go=d=>{ susI=(susI+d+bad.length)%bad.length; const m=bad[susI]; cursorTo(m.start); openEditor(m.num); draw(); };
   const draw=()=>{ box.innerHTML=''; const t=document.createElement('span'); t.className='sustxt';
-    t.innerHTML='<i class="badsw"></i><b>'+bad.length+'</b> takt'+(bad.length>1?'er':'')+' med forkert længde – tryk på en rød takt';
+    const parts=[]; if(a.len.size) parts.push(a.len.size+' forkert længde'); if(a.range.size) parts.push(a.range.size+' for dyb/høj tone');
+    t.innerHTML='<i class="badsw"></i><b>'+bad.length+'</b> rød'+(bad.length>1?'e':'')+' takt'+(bad.length>1?'er':'')+' <span class="small">('+parts.join(' · ')+')</span>';
     const nav=document.createElement('span'); nav.className='susnav';
     const pv=document.createElement('button'); pv.setAttribute('aria-label','Forrige'); pv.textContent='‹'; pv.onclick=()=>go(-1);
     const nx=document.createElement('button'); nx.setAttribute('aria-label','Næste fejl'); nx.textContent='›'; nx.onclick=()=>go(1);
     nav.append(pv,nx); box.append(t,nav); };
-  draw(); }
+  draw(); return bad.length; }
 $('edDone').onclick=()=>$('btnEdit').click();
-// bars whose length doesn't fit the time signature get a red background in the score (in edit mode)
+$('btnAnalyse').onclick=async()=>{ if(!editMode) await $('btnEdit').onclick(); if(!editMode) return; markBad(); const a=analyse(), n=new Set([...a.len,...a.range]).size;
+  toast(n?'Fandt '+n+' takt'+(n>1?'er':'')+' at tjekke – de er røde':'✓ Ingen fejl fundet'); };
+// analysis of a scanned part: bars whose length doesn't fit the time signature, and notes far outside
+// what the instrument can play (written pitch) – both are usually misreadings. Marked red in the score (edit mode).
+const RANGE={Trompet:[54,86],Kornet:[54,86],Flygelhorn:[54,86],'Fløjte':[59,98],'Piccolofløjte':[62,98],Obo:[58,92],Klarinet:[52,94],Basklarinet:[52,92],
+  Altsax:[57,90],Tenorsax:[57,90],Barytonsax:[57,90],Horn:[52,86],Basun:[38,77],Euphonium:[38,79],Tuba:[26,65]};
+function analyse(){ const out={len:new Set(),range:new Set()}; if(!S||!S.measures) return out;
+  for(const m of S.measures) if(m.bad) out.len.add(m.num);
+  const cur=LIB.find(x=>x.id===curId), r=cur&&RANGE[instrOf(cur)];
+  if(r) for(const n of S.notes){ if(n.cue||n.grace) continue; if(n.midi<r[0]||n.midi>r[1]) out.range.add(n.m); }
+  return out; }
 function markBad(){ const svg=document.querySelector('#score svg'); if(!svg) return;
   svg.querySelectorAll('.badbar').forEach(e=>e.remove());
   if(!editMode||!osmd||!S||!S.measures) return;
-  const bad=new Set(S.measures.filter(m=>m.bad).map(m=>m.num)); if(!bad.size) return;
+  const a=analyse(); if(!a.len.size&&!a.range.size) return;
   const NS='http://www.w3.org/2000/svg', z=10;
-  for(const row of osmd.GraphicSheet.MeasureList){ const gm=row[0]; if(!gm||!bad.has(gm.MeasureNumber)) continue; const ps=gm.PositionAndShape;
+  for(const row of osmd.GraphicSheet.MeasureList){ const gm=row[0]; if(!gm) continue; const k=gm.MeasureNumber; if(!a.len.has(k)&&!a.range.has(k)) continue; const ps=gm.PositionAndShape;
     const r=document.createElementNS(NS,'rect'); r.setAttribute('class','badbar');
     r.setAttribute('x',ps.AbsolutePosition.x*z); r.setAttribute('y',(ps.AbsolutePosition.y-2.5)*z); r.setAttribute('width',ps.Size.width*z); r.setAttribute('height',9*z);
     r.setAttribute('rx',6); r.setAttribute('fill','rgba(220,38,38,.16)'); r.setAttribute('stroke','rgba(220,38,38,.55)'); r.setAttribute('stroke-width',2);
-    svg.insertBefore(r,svg.firstChild); } }
+    svg.insertBefore(r,svg.firstChild);
+    const w=document.createElementNS(NS,'text'); w.setAttribute('class','badbar'); w.setAttribute('x',ps.AbsolutePosition.x*z+ps.Size.width*z-16); w.setAttribute('y',(ps.AbsolutePosition.y-2.5)*z+16);
+    w.setAttribute('font-size','15'); w.setAttribute('fill','#b91c1c'); w.setAttribute('font-weight','700'); w.textContent='!'; svg.appendChild(w); } }
 new MutationObserver(()=>{ if(typeof editMode!=='undefined'&&editMode) setTimeout(markBad,0); }).observe(document.getElementById('score'),{childList:true});
 // shared parts (from the orchestra library or given by the admin) can only be changed by the admin;
 // a member can make their own copy and edit that – the original is never touched
