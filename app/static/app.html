@@ -295,6 +295,11 @@ rect.barbox.hov{fill:rgba(31,95,196,.10);stroke:rgba(31,95,196,.35);stroke-width
 rect.barbox.fade{opacity:0}
 #staleBar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom));z-index:70;display:flex;align-items:center;gap:12px;background:#1d1b18;color:#fff;padding:10px 12px 10px 16px;border-radius:14px;box-shadow:0 8px 24px rgba(0,0,0,.25);font-size:15px;white-space:nowrap}
 #staleBar button{border:0;background:var(--acc);color:#fff;font-weight:600;border-radius:10px;height:36px;padding:0 14px}
+#logSheet{position:fixed;inset:0;z-index:80}#logSheet .sheet{display:flex;flex-direction:column;gap:8px;padding:8px 14px calc(16px + env(safe-area-inset-bottom))}
+#logSheet textarea{width:100%;box-sizing:border-box;height:45vh;font:11px/1.35 ui-monospace,Menlo,monospace;border:1px solid #e3ddd2;border-radius:10px;padding:8px}
+.lgclose{margin-left:auto;border:0;background:none;font-size:20px;width:44px;height:44px}
+/* no 300 ms tap delay on iPhone (keeps pinch-zoom, only double-tap zoom is skipped) */
+#score,button,a,label,select,input,.mitem,.ssi{touch-action:manipulation}
 /* ---- new top: icons, chip, avatar, menus */
 .ico{display:block}
 header .bar button{display:inline-flex;align-items:center;justify-content:center;min-width:44px;height:44px;padding:0 10px}
@@ -1267,10 +1272,16 @@ $('grbGo').onclick=async()=>{ if(grbPrev===null) grbPrev=curId||curDemo||''; $('
 $('dlogBtn').onclick=async ev=>{ ev.preventDefault(); dlog('fejllog kopieret');
   let bar=''; try{ const n=pickNum||curM||pausedAt; if(n){ const mm=xm(xdoc(),n); if(mm) bar='\ntakt '+n+' (MusicXML):\n'+new XMLSerializer().serializeToString(mm).slice(0,6000); } }catch(e){}
   const txt='OnCue fejllog · '+new Date().toLocaleString('da-DK')+' · '+navigator.userAgent+'\nsang: '+((LIB.find(x=>x.id===curId)||{}).title||'demo')+'\n'+DLOG.join('\n')+bar;
-  let ok=false; try{ await navigator.clipboard.writeText(txt); ok=true; }catch(e){}
-  try{ await fetch('api/debuglog',{method:'POST',headers:{'Content-Type':'text/plain'},body:txt}); }catch(e){}
-  if(ok) alert('Fejlloggen er kopieret – sæt den ind i chatten med Ctrl+V.\nDen er også gemt på serveren (Portainer → Containers → oncue → Logs).');
-  else { const w=window.open('','_blank'); if(w){ w.document.title='OnCue fejllog'; w.document.body.innerHTML='<pre style="white-space:pre-wrap;font:12px monospace"></pre>'; w.document.body.firstChild.textContent=txt; } } };
+  // show it in a sheet with the text selectable, and copy at once (two ways – iOS sometimes leaves the clipboard empty)
+  let box=document.getElementById('logSheet'); if(!box){ box=document.createElement('div'); box.id='logSheet';
+    box.innerHTML='<div class="sheetbg"></div><div class="sheet"><div class="sheethd"><h2>Fejllog</h2><button class="lgclose" aria-label="Luk">✕</button></div><textarea readonly></textarea><button class="primary bigbtn lgcopy">Kopiér</button><p class="small lgst"></p></div>';
+    document.body.appendChild(box); box.querySelector('.sheetbg').onclick=box.querySelector('.lgclose').onclick=()=>box.hidden=true; }
+  const ta=box.querySelector('textarea'), st=box.querySelector('.lgst'); ta.value=txt; box.hidden=false;
+  const copy=async()=>{ let ok=false; try{ await navigator.clipboard.writeText(txt); ok=true; }catch(e){}
+    try{ ta.focus(); ta.select(); ta.setSelectionRange(0,txt.length); ok=document.execCommand('copy')||ok; ta.blur(); }catch(e){}
+    st.textContent=ok?'✓ Kopieret – sæt den ind i chatten. Er udklipsholderen tom, så markér teksten ovenfor og kopiér selv.':'Markér teksten ovenfor og kopiér den.'; };
+  box.querySelector('.lgcopy').onclick=copy; await copy();
+  try{ await fetch('api/debuglog',{method:'POST',headers:{'Content-Type':'text/plain'},body:txt}); }catch(e){} };
 // ---- user profiles on the server
 function setAvatar(u){ const b=document.getElementById('btnProf'); if(!b) return; let ini='';
   if(u){ ini=((u.first||u.name||'').trim()[0]||'')+((u.last||'').trim()[0]||''); try{ localStorage.setItem('oncue_ini',ini.toUpperCase()); }catch(e){} }
