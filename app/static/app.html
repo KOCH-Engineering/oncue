@@ -601,7 +601,8 @@ function parse(xml){
     const real=m.getAttribute('implicit')==='yes'?(cur-start):beats;
     const whole=!!m.querySelector('rest[measure=yes]');
     for(const w of m.querySelectorAll('words')){ const tx=w.textContent; if(/swing|shuffle/i.test(tx)){ swOn=true; swAny=true; } else if(/waltz|vals|straight|even|march|marcia|marsch|ballad|rock|latin|brightly|broadly|fervently|allargando|in one|maestoso|allegro|moderato|andante/i.test(tx)) swOn=false; }
-    measures.push({num,start,len:cur-start,beats:real,bq,nb:Math.max(1,Math.round(real/bq)),g,sw:swOn,bad:!whole&&m.getAttribute('implicit')!=='yes'&&Math.abs((cur-start)-beats)>1e-3}); t=start+real;
+    const xrest=restVoice(m)!=null;
+    measures.push({num,start,len:cur-start,xrest,beats:real,bq,nb:Math.max(1,Math.round(real/bq)),g,sw:swOn,bad:!whole&&m.getAttribute('implicit')!=='yes'&&Math.abs((cur-start)-beats)>1e-3}); t=start+real;
   }
   const words=[...d.querySelectorAll('words')].map(w=>w.textContent).join(' ');
   const tp=d.querySelector('sound[tempo]');
@@ -1174,7 +1175,8 @@ $('grbGo').onclick=async()=>{ if(grbPrev===null) grbPrev=curId||curDemo||''; $('
   await loadSong(scaleXml($('grbKey').value,$('grbType').value,$('grbRange').value)); $('tr').value=-2; $('snd').value='tp';
   $('song').value=''; document.getElementById('score').scrollIntoView({behavior:'smooth'}); };
 $('dlogBtn').onclick=async ev=>{ ev.preventDefault(); dlog('fejllog kopieret');
-  const txt='OnCue fejllog · '+new Date().toLocaleString('da-DK')+' · '+navigator.userAgent+'\nsang: '+((LIB.find(x=>x.id===curId)||{}).title||'demo')+'\n'+DLOG.join('\n');
+  let bar=''; try{ const n=pickNum||curM||pausedAt; if(n){ const mm=xm(xdoc(),n); if(mm) bar='\ntakt '+n+' (MusicXML):\n'+new XMLSerializer().serializeToString(mm).slice(0,6000); } }catch(e){}
+  const txt='OnCue fejllog · '+new Date().toLocaleString('da-DK')+' · '+navigator.userAgent+'\nsang: '+((LIB.find(x=>x.id===curId)||{}).title||'demo')+'\n'+DLOG.join('\n')+bar;
   let ok=false; try{ await navigator.clipboard.writeText(txt); ok=true; }catch(e){}
   try{ await fetch('api/debuglog',{method:'POST',headers:{'Content-Type':'text/plain'},body:txt}); }catch(e){}
   if(ok) alert('Fejlloggen er kopieret – sæt den ind i chatten med Ctrl+V.\nDen er også gemt på serveren (Portainer → Containers → oncue → Logs).');
@@ -1456,7 +1458,7 @@ $('btnAnalyse').onclick=async()=>{ if(!editMode) await $('btnEdit').onclick(); i
 const RANGE={Trompet:[54,86],Kornet:[54,86],Flygelhorn:[54,86],'Fløjte':[59,98],'Piccolofløjte':[62,98],Obo:[58,92],Klarinet:[52,94],Basklarinet:[52,92],
   Altsax:[57,90],Tenorsax:[57,90],Barytonsax:[57,90],Horn:[52,86],Basun:[38,77],Euphonium:[38,79],Tuba:[26,65]};
 function analyse(){ const out={len:new Set(),range:new Set()}; if(!S||!S.measures) return out;
-  for(const m of S.measures) if(m.bad) out.len.add(m.num);
+  for(const m of S.measures){ if(m.bad) out.len.add(m.num); if(m.xrest) out.len.add(m.num); }
   const cur=LIB.find(x=>x.id===curId), r=cur&&RANGE[instrOf(cur)];
   if(r) for(const n of S.notes){ if(n.cue||n.grace) continue; if(n.midi<r[0]||n.midi>r[1]) out.range.add(n.m); }
   return out; }
@@ -1486,6 +1488,10 @@ $('btnEdit').onclick=async()=>{ if(editMode){ setEdit(false); const c=LIB.find(x
     await DB.put(c); backupToProfile(c); await refreshLib(c.id); await openSong(c.id); setEdit(true); pos.textContent='Du retter i din egen kopi'; return; }
   setEdit(true);
   if(isShared(s)) pos.textContent='Admin: husk at lægge den rettede stemme i lageret (📚 → Admin), så alle får den'; };
+// a bar with several voices where one voice holds only rests while another has notes: usually a misread rest
+function voicesOf(m){ const vs=[[]]; for(const c of m.children){ if(c.tagName==='backup'){ vs.push([]); continue; } if(c.tagName==='note'&&!c.querySelector('grace')) vs[vs.length-1].push(c); } return vs.filter(v=>v.length); }
+function restVoice(m){ const vs=voicesOf(m); if(vs.length<2) return null; const pitched=vs.some(v=>v.some(n=>n.querySelector('pitch')));
+  if(!pitched) return null; const i=vs.findIndex(v=>v.every(n=>n.querySelector('rest'))); return i<0?null:i; }
 function xdoc(){ return new DOMParser().parseFromString(curXML,'application/xml'); }
 function xm(d,num){ return [...d.querySelectorAll('part > measure')].find(m=>+m.getAttribute('number')===num); }
 function divOf(d){ return +(d.querySelector('divisions')?.textContent||1); }
@@ -1540,10 +1546,16 @@ function openEditor(num){
   r3.querySelector('#edDel').onclick=()=>{ const d2=xdoc(), m2=xm(d2,num); const nx=m2.nextElementSibling;
     const a=[...m2.children].filter(c=>c.tagName==='attributes'); if(nx) a.forEach(x=>{ if(!nx.querySelector('time')||!x.querySelector('time')) nx.prepend(x); });
     m2.remove(); commit(d2,'Takt '+num+' slettet'); };
+  if(restVoice(m)!=null) row('Ekstra pause','<button id="edXr">Fjern den ekstra pause</button>').querySelector('#edXr').onclick=()=>{
+    const d2=xdoc(), m2=xm(d2,num), i=restVoice(m2); if(i==null) return; let v=0, kill=[], lastB=null;
+    for(const c of [...m2.children]){ if(c.tagName==='backup'){ if(v===i&&i>0) kill.push(c); v++; lastB=c; continue; } if(v===i&&c.tagName==='note') kill.push(c); if(v===i&&i===0&&c.tagName==='backup') kill.push(c); }
+    if(i===0){ const b=[...m2.children].find(c=>c.tagName==='backup'); if(b) kill.push(b); }
+    kill.forEach(c=>c.remove()); commit(d2,'Ekstra pause fjernet i takt '+num); };
   noteEditor(row,num);
   const sm=S.measures.find(x=>x.num===num), a=analyse(), why=[];
   const q=v=>{ const r=Math.round(v*4)/4; return (r===Math.floor(r)?r:String(r).replace('.',','))+' slag'; };
   if(sm&&sm.bad&&Math.abs(sm.len-sm.beats)>1e-3) why.push('Takten har '+q(sm.len)+', men skal have '+q(sm.beats)+'.');
+  if(sm&&sm.xrest) why.push('Der ligger en ekstra pause oven i noderne – den er nok læst forkert.');
   if(a.range.has(num)) why.push('En tone ligger uden for, hvad instrumentet kan spille – nok læst forkert.');
   $('edWhy').textContent=why.join(' '); $('edWhy').hidden=!why.length;
   $('ed').hidden=false; document.body.classList.add('ed-open');
