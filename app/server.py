@@ -30,8 +30,16 @@ lock = threading.Lock()
 
 
 def check_code(code: str | None):
-    if ACCESS_CODE and (code or "").strip() != ACCESS_CODE:
-        raise HTTPException(401, "Forkert eller manglende orkesterkode")
+    c = (code or "").strip()
+    if not ACCESS_CODE or c == ACCESS_CODE:
+        return
+    if c.lower().startswith("user:"):  # a member with a profile doesn't need the orchestra code as well
+        try:
+            if os.path.exists(os.path.join(USERS_DIR, _ucode(c[5:]), "user.json")):
+                return
+        except Exception:  # noqa: BLE001
+            pass
+    raise HTTPException(401, "Forkert eller manglende orkesterkode")
 
 
 # ---------------------------------------------------------------- pages

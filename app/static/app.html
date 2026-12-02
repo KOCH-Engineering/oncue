@@ -150,6 +150,15 @@ body.on-page .panel{margin-top:10px}
 @media(min-width:701px){ #songQuick{flex:0 1 560px!important} }
 @media(min-width:900px){ body.on-page .panel{max-width:760px;margin-left:auto;margin-right:auto} #grb,#inf{max-width:760px} }
 body.on-page .pghd{position:sticky;top:0;z-index:6;background:#fff;padding-top:6px}
+
+/* import: once pages are chosen, only what's needed to scan them */
+#imp:not(.has-pages) #impMoreRow{display:none}
+#imp.has-pages .srcs,#imp.has-pages .urlrow,#imp.has-pages #boxRow,#imp.has-pages #boxP,#imp.has-pages #impDrop,#imp.has-pages #impIntro,#imp.has-pages #impShare,#imp.has-pages #btnMusicXml{display:none!important}
+#imp:not(.has-pages) .impmore,#imp:not(.has-pages) .gorow{display:none}
+.addpg{position:relative;display:inline-flex;align-items:center;height:40px;padding:0 12px;border-radius:10px;border:1px solid #cfd8ea;background:#f3f7ff;color:var(--acc);font-weight:600;font-size:15px;margin:4px 6px 4px 0;cursor:pointer}
+.addpg input{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer}
+.linkbtn{border:0!important;background:none!important;color:var(--muted)!important;text-decoration:underline;font-size:14px}
+#impGo{width:100%;height:52px;font-size:18px;font-weight:650;border-radius:12px}
 /* ---- new top: icons, chip, avatar, menus */
 .ico{display:block}
 header .bar button{display:inline-flex;align-items:center;justify-content:center;min-width:44px;height:44px;padding:0 10px}
@@ -246,7 +255,7 @@ header .bar button{display:inline-flex;align-items:center;justify-content:center
   </div></div>
 <section id="imp" class="panel" hidden>
   <h2>📥 Importér noder</h2>
-  <p class="small">Vælg siderne til ét nummer – fra kamera, fotos, PDF eller et delingslink. Flere sider sættes sammen i den rækkefølge, de står herunder. Genkendelsen tager typisk 1–3 minutter pr. side.</p>
+  <p class="small" id="impIntro">Vælg siderne til ét nummer – fra kamera, fotos, PDF eller et delingslink. Flere sider sættes sammen i den rækkefølge, de står herunder. Genkendelsen tager typisk 1–3 minutter pr. side.</p>
   <div class="srcs">
     <label class="srcbtn">📷<b>Tag foto</b><span>med kameraet</span><input type="file" id="impCam" accept="image/*" capture="environment"></label>
     <label class="srcbtn">🖼️<b>Fotos</b><span>billeder og skærmbilleder</span><input type="file" id="impPics" accept="image/*" multiple></label>
@@ -265,6 +274,7 @@ header .bar button{display:inline-flex;align-items:center;justify-content:center
       <p class="small">Linket gemmes kun på orkestrets server – ikke på GitHub. Mappen skal være delt med "People with the link" / "Can view and download".</p></details></div>
   <div id="impDrop" class="drop">Træk filer hertil – eller indsæt et skærmbillede med Ctrl+V</div>
   <div id="impList" class="thumbs"></div>
+  <p id="impMoreRow"><label class="addpg">＋ Tag et foto mere<input type="file" id="impCam2" accept="image/*" capture="environment"></label> <label class="addpg">＋ Vælg flere sider<input type="file" id="impPics2" accept="image/*,application/pdf" multiple></label> <button id="impReset" class="linkbtn">Start forfra</button></p>
   <div id="pdfPick" class="pick" hidden><div class="pickhd"><b id="pickName"></b> <span id="pickCnt" class="small"></span>
     <span style="flex:1"></span><button id="pickAll">Alle</button><button id="pickNone">Ingen</button><button id="pickOk" class="primary">Færdig</button></div>
     <p class="small">Toppen af hver side vises stort, så du kan læse titel og stemme. Tryk på de sider, der har din stemme – rækkefølgen er den, du trykker i. 🔍 viser hele siden.</p><div id="pickGrid" class="pickgrid"></div></div>
@@ -275,13 +285,16 @@ header .bar button{display:inline-flex;align-items:center;justify-content:center
   <label class="blk">Tempo (♩=) <input id="impTempo" inputmode="numeric" placeholder="valgfrit"></label>
   <label class="blk">Stemning <select id="impTr"></select></label>
   <label><input type="checkbox" id="impSwing"> Swing</label>
-  <label class="blk">Orkesterkode <input id="code" autocomplete="off"></label></div>
+  </div>
   </details>
-  <p><button id="impGo" class="primary">Genkend noder</button> <button id="btnMusicXml">Åbn MusicXML-fil i stedet</button></p>
+  <div id="codeRow" class="grid" hidden><label class="blk">Orkesterkode (fra dirigenten eller bestyrelsen) <input id="code" autocomplete="off"></label></div>
+  <p class="gorow"><button id="impGo" class="primary">Genkend noder</button> <button id="btnMusicXml">Åbn MusicXML-fil i stedet</button></p>
   <p id="impStatus" class="small"></p>
+  <div id="impShare">
   <h2 style="margin-top:18px">Hent en delt sang</h2>
   <div class="grid"><label class="blk">Delingskode <input id="shareGet" autocomplete="off" autocapitalize="characters" placeholder="f.eks. K7Q2MX"></label></div>
   <p><button id="shareGetGo">Hent sang</button> <span id="shareGetSt" class="small"></span></p>
+  </div>
 </section>
 <section id="prof" class="panel" hidden>
   <h2>👤 Min profil</h2>
@@ -991,7 +1004,7 @@ for(const id of ['swing','tr','snd']) $(id).addEventListener('change',()=>saveCu
 $('tempo').addEventListener('change',()=>saveCur());
 
 // ================= import: photo/PDF -> OMR server -> library =================
-function code(){ try{ return localStorage.getItem('na_code')||''; }catch(e){ return ''; } }
+function code(){ let c=''; try{ c=localStorage.getItem('na_code')||''; }catch(e){} if(!c&&typeof UC!=='undefined'&&UC.get()) c='user:'+UC.get(); return c; }
 function setStatus(t,err){ const el=$('impStatus'); el.textContent=t; el.style.color=err?'#b00020':'inherit'; }
 // ---- fingering chart: generate a scale as MusicXML and show it with valve numbers
 const KEYS=[['C',0],['G',1],['D',2],['A',3],['E',4],['H',5],['F♯',6],['F',-1],['B♭',-2],['E♭',-3],['A♭',-4],['D♭',-5],['G♭',-6]];
@@ -1149,19 +1162,23 @@ $('auGive').onclick=async()=>{ const v=$('auSrc').value, st=$('auSt'); let body;
   st.textContent='Kopierer…';
   try{ await admApi('admin/users/'+auCur.code+'/songs',{method:'POST',body:JSON.stringify(body)}); await admOpen(auCur.code); st.textContent='✅ Kopieret – brugeren får den, næste gang appen åbnes'; }
   catch(e){ st.textContent='⚠️ '+e.message; } };
-$('btnImport').onclick=()=>{ $('imp').hidden=!$('imp').hidden; $('code').value=code(); if(!$('code').value) $('impMore').open=true; impSum(); };
+$('btnImport').onclick=()=>{ $('imp').hidden=!$('imp').hidden; $('code').value=code(); impSum(); impState(); };
 $('btnMusicXml').onclick=()=>$('file').click();
 // import details folded into one line: what OnCue will use, tap to change
 function impSum(){ const v=vVal($('impVoice')), t=$('impTitle').value.trim();
   $('impSum').textContent=[$('impInstr').value, v?v+' stemme':'', t?'“'+t+'”':'titel læses fra noderne'].filter(Boolean).join(' · '); }
 for(const id of ['impInstr','impVoice','impTitle']) $(id).addEventListener('input',impSum);
 for(const id of ['impInstr','impVoice']) $(id).addEventListener('change',impSum);
+// import page state: sources first; once there are pages, just the pages, one line of details and a big button
+function impState(){ const has=PAGES.length>0; $('imp').classList.toggle('has-pages',has); $('codeRow').hidden=!!code(); if(!$('code').value) $('code').value=code(); }
+for(const id of ['impCam2','impPics2']) $(id).addEventListener('change',e=>{ dlog('import: '+e.target.files.length+' fil(er) mere'); addPages([...e.target.files]); e.target.value=''; });
+$('impReset').onclick=()=>{ PAGES.length=0; drawPages(); impState(); setStatus(''); };
 // ---- import sources: camera, photos, files, share link, drag & drop, paste
 let PAGES=[];
 function addPages(list){ for(const f of list){ if(!f) continue; if(!/^image\/|pdf$/.test(f.type)&&!/\.(pdf|jpe?g|png|heic|webp)$/i.test(f.name)) { setStatus('⚠️ '+f.name+' er hverken et billede eller en PDF',true); continue; }
     const e={f,url:f.type.startsWith('image/')?URL.createObjectURL(f):null}; PAGES.push(e); if(!e.url) loadPdfThumbs(e); }
   if(!$('impTitle').value&&PAGES.length&&/pdf$/i.test(PAGES[0].f.type||PAGES[0].f.name)) $('impTitle').value=PAGES[0].f.name.replace(/\.[^.]+$/,'').replace(/[_-]+/g,' ').replace(/^(IMG|Screenshot|Skærmbillede|image)\b.*$/i,'').trim();
-  drawPages(); impSum(); }
+  drawPages(); impSum(); impState(); }
 async function loadPdfThumbs(e){ try{ const fd=new FormData(); fd.append('file',e.f,e.f.name);
     const r=await fetch('api/pdfthumbs',{method:'POST',body:fd,headers:{'X-Access-Code':$('code').value.trim()}});
     if(!r.ok) throw new Error((await r.json().catch(()=>({detail:r.statusText}))).detail);
@@ -1193,7 +1210,7 @@ function boxDraw(){ const q=$('boxFilter').value.trim().toLowerCase(), L=$('boxL
         addPages([new File([b],it.name,{type:b.type})]); setStatus('✅ Hentet fra Box: '+it.name); }
       catch(e){ setStatus('⚠️ Box: '+e.message,true); } };
     L.appendChild(d); } }
-$('boxOpen').onclick=()=>{ try{ localStorage.setItem('na_code',$('code').value.trim()); }catch(e){} $('boxP').hidden=false;
+$('boxOpen').onclick=()=>{ try{ const v=$('code').value.trim(); if(v&&!/^user:/i.test(v)) localStorage.setItem('na_code',v); }catch(e){} $('boxP').hidden=false;
   if(boxOn) boxLoad(); else { $('boxList').innerHTML='<div class="small">Orkestrets Box er ikke sat op endnu.</div>'; $('boxAdm').open=true; } };
 $('boxLinkSave').onclick=async()=>{ $('boxLinkSt').textContent='Gemmer…';
   try{ const r=await fetch('api/box/config',{method:'POST',headers:{'Content-Type':'application/json','X-Admin-Code':adminKey($('boxAdmCode').value)},body:JSON.stringify({link:$('boxLinkIn').value.trim()})});
@@ -1213,7 +1230,7 @@ function drawPick(){ const e=pickE, G=$('pickGrid'); G.innerHTML=''; $('pickCnt'
 $('pickAll').onclick=()=>{ pickE.sel=[...Array(pickE.n).keys()].map(i=>i+1); drawPick(); drawPages(); };
 $('pickNone').onclick=()=>{ pickE.sel=[]; drawPick(); drawPages(); };
 $('pickOk').onclick=()=>{ $('pdfPick').hidden=true; pickE=null; drawPages(); };
-function drawPages(){ const L=$('impList'); L.innerHTML='';
+function drawPages(){ impState(); const L=$('impList'); L.innerHTML='';
   PAGES.forEach((p,i)=>{ const d=document.createElement('div'); d.className='thumb';
     const src=p.url||(p.thumbs&&p.sel&&p.sel.length?p.thumbs[p.sel[0]-1]:null);
     d.innerHTML='<div class="pv">'+(src?'<img alt="">':'📄')+'</div><div class="nm"></div>'+(p.thumbs?'<div class="nm"><a href="#">Vælg sider</a></div>':'')+'<button title="Flyt frem">◀</button><button title="Fjern">✕</button><button title="Flyt tilbage">▶</button>';
@@ -1226,7 +1243,7 @@ function drawPages(){ const L=$('impList'); L.innerHTML='';
     L.appendChild(d); }); }
 for(const id of ['impCam','impPics','impFiles']) $(id).addEventListener('change',e=>{ dlog('import: '+e.target.files.length+' fil(er) fra '+id); addPages([...e.target.files]); e.target.value=''; });
 $('impUrlGo').onclick=async()=>{ const u=$('impUrl').value.trim(); if(!u) return;
-  try{ localStorage.setItem('na_code',$('code').value.trim()); }catch(e){}
+  try{ const v=$('code').value.trim(); if(v&&!/^user:/i.test(v)) localStorage.setItem('na_code',v); }catch(e){}
   setStatus('Henter fra link…'); $('impUrlGo').disabled=true;
   try{ const r=await fetch('api/fetch',{method:'POST',headers:{'Content-Type':'application/json','X-Access-Code':$('code').value.trim()},body:JSON.stringify({url:u})});
     if(!r.ok) throw new Error((await r.json().catch(()=>({detail:r.statusText}))).detail);
@@ -1244,7 +1261,7 @@ document.addEventListener('paste',e=>{ if($('imp').hidden) return; const fs=[...
 $('impGo').onclick=async()=>{
   const use=PAGES.filter(p=>!p.thumbs||p.sel.length); const files=use.map(p=>p.f); if(!files.length) return setStatus('Vælg mindst én side: foto, PDF eller et link.',true);
   const nPages=use.reduce((a,p)=>a+(p.thumbs?p.sel.length:1),0); if(nPages>12) return setStatus('⚠️ '+nPages+' sider valgt – vælg højst 12 sider til ét nummer.',true);
-  try{ localStorage.setItem('na_code',$('code').value.trim()); }catch(e){}
+  try{ const v=$('code').value.trim(); if(v&&!/^user:/i.test(v)) localStorage.setItem('na_code',v); }catch(e){}
   const fd=new FormData(); files.forEach(f=>fd.append('files',f,f.name)); fd.append('sel',JSON.stringify(use.map(p=>p.thumbs?p.sel.join(','):'')));
   fd.append('title',$('impTitle').value); fd.append('part',(vVal($('impVoice'))?vVal($('impVoice'))+' ':'')+$('impInstr').value); fd.append('tempo',$('impTempo').value);
   $('impGo').disabled=true; setStatus('Sender '+files.length+' fil(er)…');
@@ -1515,7 +1532,7 @@ async function openLink(q){ try{ const ref=q.get('open'); let c=code(); dlog('å
     setTimeout(()=>{ const r=barRect(bar); if(r) boxAt('barPick',{left:r.left+scrollX,top:r.top+scrollY,width:r.width,height:r.height},'barbox pick'); },900); }
   catch(e){ alert('Kunne ikke åbne det delte link: '+e.message); } }
 $('shareGetGo').onclick=async()=>{ const c=$('shareGet').value.trim().toUpperCase(), st=$('shareGetSt'); if(!c) return; st.textContent='…';
-  try{ try{ localStorage.setItem('na_code',$('code').value.trim()); }catch(e){}
+  try{ try{ const v=$('code').value.trim(); if(v&&!/^user:/i.test(v)) localStorage.setItem('na_code',v); }catch(e){}
     const r=await fetch('api/share/'+encodeURIComponent(c),{headers:{'X-Access-Code':$('code').value.trim()}});
     const j=await r.json(); if(!r.ok) throw new Error(j.detail||r.statusText);
     const s={id:'s'+Date.now(),title:j.title,instr:j.instr,voice:j.voice,part:j.part,xml:j.xml,settings:j.settings||{},created:Date.now()};
