@@ -295,6 +295,7 @@ rect.barbox.pick{fill:rgba(30,142,62,.07);stroke:#1e8e3e;stroke-width:3;transiti
 rect.barbox.hov{fill:rgba(31,95,196,.10);stroke:rgba(31,95,196,.35);stroke-width:1.5}
 rect.barbox.fade{opacity:0}
 rect.skipbox{pointer-events:none;outline:none!important;fill:rgba(110,110,110,.14);stroke:rgba(110,110,110,.45);stroke-width:1.5;stroke-dasharray:6 4}
+rect.skipbox.lead{fill:rgba(110,110,110,.06);stroke-dasharray:2 4}
 rect.skipbox.hov{fill:rgba(31,95,196,.10);stroke:rgba(31,95,196,.6);stroke-dasharray:none}
 text.skiplab{pointer-events:none;font:600 22px system-ui,sans-serif;fill:#777}
 #staleBar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom));z-index:70;display:flex;align-items:center;gap:12px;background:#1d1b18;color:#fff;padding:10px 12px 10px 16px;border-radius:14px;box-shadow:0 8px 24px rgba(0,0,0,.25);font-size:15px;white-space:nowrap}
@@ -713,10 +714,10 @@ function paint(){ runs.forEach(r=>{ r.el.classList.toggle('on',r.skip); r.el.que
 let skipHov=null;
 function markSkips(){ try{ const svg=document.querySelector('#score svg'); if(!svg||!osmd||!osmd.GraphicSheet) return; svg.querySelectorAll('.skipbox,.skiplab').forEach(e=>e.remove());
   const NS='http://www.w3.org/2000/svg', z=10; let prev=false;
-  for(const row of osmd.GraphicSheet.MeasureList){ const gm=row[0]; if(!gm) continue; const k=GN(gm), sk=skipped(k), hv=skipHov&&k>=skipHov.a&&k<=skipHov.b;
-    if(sk||hv){ const mb=mbox(gm), r=document.createElementNS(NS,'rect'); r.setAttribute('class','skipbox'+(hv&&!sk?' hov':''));
+  for(const row of osmd.GraphicSheet.MeasureList){ const gm=row[0]; if(!gm) continue; const k=GN(gm), sk=skipped(k), hv=skipHov&&k>=skipHov.a&&k<=skipHov.b, lead=!sk&&sel(k)&&!S.busy.has(k); // lead: the bar before your entry, cut to its last beat
+    if(sk||hv||lead){ const mb=mbox(gm), r=document.createElementNS(NS,'rect'); r.setAttribute('class','skipbox'+(hv&&!sk?' hov':lead?' lead':''));
       r.setAttribute('x',mb.x*z-3); r.setAttribute('y',mb.top*z); r.setAttribute('width',mb.w*z+3); r.setAttribute('height',(mb.bot-mb.top)*z); r.setAttribute('rx',6); svg.insertBefore(r,svg.firstChild);
-      if(sk&&!prev){ const t=document.createElementNS(NS,'text'); t.setAttribute('class','skiplab'); t.setAttribute('x',mb.x*z+4); t.setAttribute('y',mb.bot*z+22); t.textContent='springes over'; svg.appendChild(t); } }
+      if((sk&&!prev)||(lead&&!prev)){ const t=document.createElementNS(NS,'text'); t.setAttribute('class','skiplab'); t.setAttribute('x',mb.x*z+4); t.setAttribute('y',mb.bot*z+22); t.textContent=sk?'springes over':'kun sidste slag'; if(!sk) t.setAttribute('style','font-size:17px;font-weight:500'); svg.appendChild(t); } }
     prev=sk; } }catch(e){} }
 function sel(k){ return runs.some(r=>r.skip&&k>=r.a&&k<=r.b); }
 function skipped(k){ if(!sel(k)) return false; if(sel(k+1)) return true;
