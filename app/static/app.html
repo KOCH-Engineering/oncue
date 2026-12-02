@@ -700,7 +700,10 @@ function buildRuns(){ const has=S.busy; runs=[];
   const setLab=()=>{ const n=runs.filter(r=>r.skip).length; lab.textContent=(box.classList.contains('shut')?'▸ ':'▾ ')+'Spring pauser over ('+runs.length+')'+(n?' · '+n+' valgt':''); };
   let shut=runs.length>12; try{ const v=localStorage.getItem('na_pfold'); if(v!=null) shut=v==='1'; }catch(e){}
   box.classList.toggle('shut',shut); lab.onclick=()=>{ const f=!box.classList.contains('shut'); box.classList.toggle('shut',f); try{ localStorage.setItem('na_pfold',f?'1':'0'); }catch(e){} setLab(); };
-  box.appendChild(lab); box._setLab=setLab; setLab();
+  box.appendChild(lab); box._setLab=setLab; // keep the label's width fixed so the chips don't slide when '· n valgt' appears
+  if(!box.classList.contains('shut')){ lab.textContent='▾ Spring pauser over ('+runs.length+') · '+runs.length+' valgt'; lab.style.minWidth=''; lab.style.minWidth=lab.offsetWidth+'px'; lab.style.textAlign='left'; }
+  lab.addEventListener('click',()=>{ lab.style.minWidth=''; if(!box.classList.contains('shut')){ const t=lab.textContent; lab.textContent='▾ Spring pauser over ('+runs.length+') · '+runs.length+' valgt'; lab.style.minWidth=lab.offsetWidth+'px'; lab.textContent=t; } });
+  setLab();
   const all=document.createElement('button'); all.textContent='Alle'; all.onclick=()=>{ const v=!runs.every(r=>r.skip); runs.forEach(r=>r.skip=v); paint(); }; box.appendChild(all);
   runs.forEach((r,i)=>{ const c=document.createElement('label'); c.className='chip';
     c.innerHTML='<input type="checkbox"> '+(r.a===r.b?'T. '+r.a:'T. '+r.a+'–'+r.b+' ('+(r.b-r.a+1)+')');
