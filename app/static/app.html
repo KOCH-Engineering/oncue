@@ -284,6 +284,10 @@ body.ed-open #edHint{display:none!important}
 .sheethd .ssedit+button{margin-left:0}
 .ssdel{flex:none;border:0;background:#f3e3e1;color:#b3261e;font-weight:600;font-size:14px;height:34px;padding:0 12px;border-radius:9px}
 .ssdel.sure{background:#b3261e;color:#fff}
+rect.barbox{pointer-events:none}
+rect.barbox.pick{fill:rgba(30,142,62,.07);stroke:#1e8e3e;stroke-width:2;vector-effect:non-scaling-stroke;transition:opacity 1s}
+rect.barbox.hov{fill:rgba(31,95,196,.10);stroke:rgba(31,95,196,.35);stroke-width:1.5}
+rect.barbox.fade{opacity:0}
 /* ---- new top: icons, chip, avatar, menus */
 .ico{display:block}
 header .bar button{display:inline-flex;align-items:center;justify-content:center;min-width:44px;height:44px;padding:0 10px}
@@ -751,7 +755,7 @@ function markAcc(){ const NS='http://www.w3.org/2000/svg';
     ci.setAttribute('stroke','#000'); ci.setAttribute('stroke-width',0.9); ci.setAttribute('fill',c[1]==='\u200b'?'#000':'#fff');
     t.parentNode.insertBefore(ci,t); t.setAttribute('fill-opacity','0'); t.style.fillOpacity=0; } }
 // frames drawn over the score (picked bar / hover) belong to the old layout: drop them whenever the score is redrawn or moved
-function clearBarBoxes(){ for(const id of ['barPick','barHover']){ const e=document.getElementById(id); if(e){ e.hidden=true; e.classList.remove('fade'); } } try{ pickNum=null; }catch(e){} }
+function clearBarBoxes(){ for(const id of ['barPick','barHover']){ const e=document.getElementById(id); if(e) e.remove(); } try{ pickNum=null; }catch(e){} }
 async function renderScore(){ clearBarBoxes(); try{ const fm=hasValves()?document.getElementById('fing').value:'off'; let x=fm!=='off'?addFingering(curXML,fm):curXML;
     x=x.replace(/\s(default-y|relative-y)="[^"]*"/g,''); // OMR positions can push dynamics far from the staff: let the renderer place them
     await osmd.load(x); try{ osmd.zoom=innerWidth<=500?0.55:innerWidth<=800?0.75:1; const E=osmd.EngravingRules; const nar=innerWidth<=700; E.PageLeftMargin=nar?1:3; E.PageRightMargin=nar?1:3; E.PageTopMargin=nar?1:4; E.PageBottomMargin=2; E.FingeringPosition=0; E.FingeringPositionFromXML=true; E.FingeringInsideStafflines=false; E.FingeringFontSize=1.05; osmd.EngravingRules.BetweenStaffLinesDistance=Math.max(osmd.EngravingRules.BetweenStaffLinesDistance,0);}catch(e){} osmd.render(); setNumOff(); markAcc(); pageMarks(); osmd.cursor.reset(); osmd.cursor.show(); }
@@ -945,7 +949,7 @@ function jumpTarget(r){ return S.busy.has(r.b+1)&&curM<r.b ? r.b : r.b+1; }
 function markNext(){ const r=runAt(curM); const btn=document.getElementById('next');
   // the green start frame fades out once the music has moved on from that bar
   if(pickNum!=null&&playing&&curM!==pickNum&&!(runAt(pickNum)&&runAt(pickNum)===r)){ const e=document.getElementById('barPick'); pickNum=null;
-    if(e&&!e.hidden){ e.classList.add('fade'); setTimeout(()=>{ if(e.classList.contains('fade')){ e.hidden=true; e.classList.remove('fade'); } },1000); } }
+    if(e){ e.classList.add('fade'); setTimeout(()=>{ if(e.classList.contains('fade')) e.remove(); },1000); } }
   btn.disabled=!(r&&jumpTarget(r)>curM&&jumpTarget(r)<=S.last); btn.style.opacity=btn.disabled?0.45:1;
   // floating button while a rest is being counted, so you don't have to reach for the toolbar
   const f=document.getElementById('fskip'); f.hidden=!(playing&&!btn.disabled);
@@ -992,19 +996,23 @@ function barAt(cx,cy){ const svg=document.querySelector('#score svg'); if(!svg||
     const x=ps.AbsolutePosition.x*z, y=(ps.AbsolutePosition.y-3)*z, w=ps.Size.width*z, h=10*z;
     if(px>=x&&px<=x+w&&py>=y&&py<=y+h){ const mb=mbox(gm), fx=mb.x*z, fy=(mb.y-1.8)*z, fh=7.6*z; return {num:GN(gm), left:rc.left+scrollX+fx/sc, top:rc.top+scrollY+fy/sc, width:mb.w*z/sc, height:fh/sc}; } }
   return null; }
-function boxAt(id,b,cls){ let e=document.getElementById(id); if(!b){ if(e){ e.hidden=true; e.classList.remove('fade'); } return; }
-  if(!e){ e=document.createElement('div'); e.id=id; e.className=cls; document.body.appendChild(e); }
-  Object.assign(e.style,{left:b.left+'px',top:b.top+'px',width:b.width+'px',height:b.height+'px'}); e.className=cls; e.hidden=false; }
-let lastMouse=null; addEventListener('scroll',()=>{ const h=document.getElementById('barHover'); if(!h||h.hidden||!lastMouse) return; const b=barAt(lastMouse[0],lastMouse[1]); boxAt('barHover',b&&M(b.num)?b:null,'barbox hov'); },{passive:true});
+// frames over a bar (green start frame, blue hover) are drawn inside the score's SVG, so they sit exactly on the bar
+function boxAt(id,b,cls){ const svg=document.querySelector('#score svg'); let e=document.getElementById(id);
+  if(e&&e.tagName.toLowerCase()!=='rect'){ e.remove(); e=null; }
+  if(!b||b.num==null||!svg||!osmd){ if(e) e.remove(); return; }
+  const L=osmd.GraphicSheet.MeasureList; let gm=null; for(const row of L){ const g=row[0]; if(g&&GN(g)<=b.num&&(!gm||GN(g)>GN(gm))) gm=g; } if(!gm){ if(e) e.remove(); return; }
+  const mb=mbox(gm), z=10, NS='http://www.w3.org/2000/svg';
+  if(!e||e.ownerSVGElement!==svg){ if(e) e.remove(); e=document.createElementNS(NS,'rect'); e.id=id; svg.appendChild(e); }
+  e.setAttribute('x',mb.x*z-3); e.setAttribute('y',(mb.y-1.6)*z); e.setAttribute('width',mb.w*z+3); e.setAttribute('height',7.2*z); e.setAttribute('rx',6);
+  e.setAttribute('class',cls); }
+let lastMouse=null; addEventListener('scroll',()=>{ const h=document.getElementById('barHover'); if(!h||!lastMouse) return; const b=barAt(lastMouse[0],lastMouse[1]); boxAt('barHover',b&&M(b.num)?b:null,'barbox hov'); },{passive:true});
 document.getElementById('score').addEventListener('mousemove',e=>{ if(Date.now()-touchT<1500) return; lastMouse=[e.clientX,e.clientY]; const b=barAt(e.clientX,e.clientY); boxAt('barHover',b&&M(b.num)?b:null,'barbox hov'); });
 document.getElementById('score').addEventListener('mouseleave',()=>{ lastMouse=null; boxAt('barHover',null); });
 let touchT=0; document.getElementById('score').addEventListener('touchstart',()=>{ touchT=Date.now(); boxAt('barHover',null); },{passive:true});
 addEventListener('resize',()=>{ boxAt('barHover',null); boxAt('barPick',null); });
 let pickNum=null;
 // the green start frame follows its bar when the page moves (edit bar, header, timeline …)
-setInterval(()=>{ const e=document.getElementById('barPick'); if(!e||e.hidden||pickNum==null) return; const r=barRect(pickNum); if(!r) return;
-  const top=r.top+scrollY+1.2*(r.height/10), h=7.6*(r.height/10);
-  e.style.left=(r.left+scrollX)+'px'; e.style.top=top+'px'; e.style.width=r.width+'px'; e.style.height=h+'px'; },300);
+
  // the bar the user picked: its green frame stays while playing from it
 function showStartBtn(n){ const f=document.getElementById('fstart'); if(n==null){ f.hidden=true; return; } f.innerHTML='<svg class="ico" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 3 20 12 6 21 6 3"/></svg><span>Spil fra takt '+n+'</span>'; f.hidden=false; }
 document.getElementById('fstart').onclick=()=>{ showStartBtn(null); boxAt('barPick',null); play(Math.max(S.first,+from.value)); };
@@ -1867,7 +1875,7 @@ async function openLink(q){ try{ const ref=q.get('open'); let c=code(); dlog('å
     if(!UC.get()){ const cur=LIB.find(x=>x.id===curId); $('wnSong').textContent='"'+(cur?songLabel(cur):(S.title||'en sang'))+'" fra takt '+bar; $('welcomeNew').hidden=false;
       $('wnProf').onclick=()=>{ $('welcomeNew').hidden=true; $('prof').hidden=false; drawMe(null); $('pnCode').value=code();
         if(cur){ $('pnInstr').value=instrOf(cur); $('pnVoice').value=voiceOf(cur)||'—'; } $('prof').scrollIntoView({behavior:'smooth'}); $('pnFirst').focus(); }; }
-    setTimeout(()=>{ const r=barRect(bar); if(r) boxAt('barPick',{left:r.left+scrollX,top:r.top+scrollY,width:r.width,height:r.height},'barbox pick'); },900); }
+    setTimeout(()=>{ boxAt('barPick',{num:bar},'barbox pick'); },900); }
   catch(e){ alert('Kunne ikke åbne det delte link: '+e.message); } }
 $('shareGetGo').onclick=async()=>{ const c=$('shareGet').value.trim().toUpperCase(), st=$('shareGetSt'); if(!c) return; st.textContent='…';
   try{ try{ const v=$('code').value.trim(); if(v&&!/^user:/i.test(v)) localStorage.setItem('na_code',v); }catch(e){}
