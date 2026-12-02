@@ -284,6 +284,7 @@ body.ed-open #edHint{display:none!important}
 .sheethd .ssedit+button{margin-left:0}
 .ssdel{flex:none;border:0;background:#f3e3e1;color:#b3261e;font-weight:600;font-size:14px;height:34px;padding:0 12px;border-radius:9px}
 .ssdel.sure{background:#b3261e;color:#fff}
+#score svg{overflow:visible}
 rect.barbox{pointer-events:none}
 rect.barbox.pick{fill:rgba(30,142,62,.07);stroke:#1e8e3e;stroke-width:2;vector-effect:non-scaling-stroke;transition:opacity 1s}
 rect.barbox.hov{fill:rgba(31,95,196,.10);stroke:rgba(31,95,196,.35);stroke-width:1.5}
@@ -732,7 +733,10 @@ function markPage(k){ const nav=document.getElementById('pagesNav'); if(!nav) re
 let NUMOFF=0; // file bar number = OSMD's MeasureNumber + NUMOFF
 function setNumOff(){ try{ const g=osmd.GraphicSheet.MeasureList.find(r=>r[0])[0]; NUMOFF=(S&&S.measures&&S.measures.length&&g)?S.measures[0].num-g.MeasureNumber:0; }catch(e){ NUMOFF=0; } }
 function GN(g){ return g.MeasureNumber+NUMOFF; }
-function mbox(gm){ const ps=gm.PositionAndShape, bi=gm.beginInstructionsWidth>1.5?gm.beginInstructionsWidth-0.6:0; return {x:ps.AbsolutePosition.x+bi, y:ps.AbsolutePosition.y, w:ps.Size.width-bi}; }
+function mbox(gm){ const ps=gm.PositionAndShape, bi=gm.beginInstructionsWidth>1.5?gm.beginInstructionsWidth-1.4:0;
+  // top/bottom: the staff, or higher/lower if notes (chords, ledger lines, stems) reach outside it
+  const t=Math.min(0,isFinite(ps.BorderMarginTop)?ps.BorderMarginTop:0), b=Math.max(4,isFinite(ps.BorderMarginBottom)?ps.BorderMarginBottom:4);
+  return {x:ps.AbsolutePosition.x+bi, y:ps.AbsolutePosition.y, w:ps.Size.width-bi, top:ps.AbsolutePosition.y+t-1.2, bot:ps.AbsolutePosition.y+b+1.2}; }
 function pageMarks(){ try{ const svg=document.querySelector('#score svg'); if(!svg) return; pageNav(); const NS='http://www.w3.org/2000/svg';
     (S.pages||[]).slice(1).forEach((p,i)=>{ const gm=osmd.GraphicSheet.MeasureList.map(r=>r[0]).find(g=>g&&GN(g)===p); if(!gm) return;
       const ps=gm.PositionAndShape, x=ps.AbsolutePosition.x*10, y=ps.AbsolutePosition.y*10;
@@ -1003,7 +1007,7 @@ function boxAt(id,b,cls){ const svg=document.querySelector('#score svg'); let e=
   const L=osmd.GraphicSheet.MeasureList; let gm=null; for(const row of L){ const g=row[0]; if(g&&GN(g)<=b.num&&(!gm||GN(g)>GN(gm))) gm=g; } if(!gm){ if(e) e.remove(); return; }
   const mb=mbox(gm), z=10, NS='http://www.w3.org/2000/svg';
   if(!e||e.ownerSVGElement!==svg){ if(e) e.remove(); e=document.createElementNS(NS,'rect'); e.id=id; svg.appendChild(e); }
-  e.setAttribute('x',mb.x*z-3); e.setAttribute('y',(mb.y-1.6)*z); e.setAttribute('width',mb.w*z+3); e.setAttribute('height',7.2*z); e.setAttribute('rx',6);
+  e.setAttribute('x',mb.x*z-3); e.setAttribute('y',mb.top*z); e.setAttribute('width',mb.w*z+3); e.setAttribute('height',(mb.bot-mb.top)*z); e.setAttribute('rx',6);
   e.setAttribute('class',cls); }
 let lastMouse=null; addEventListener('scroll',()=>{ const h=document.getElementById('barHover'); if(!h||!lastMouse) return; const b=barAt(lastMouse[0],lastMouse[1]); boxAt('barHover',b&&M(b.num)?b:null,'barbox hov'); },{passive:true});
 document.getElementById('score').addEventListener('mousemove',e=>{ if(Date.now()-touchT<1500) return; lastMouse=[e.clientX,e.clientY]; const b=barAt(e.clientX,e.clientY); boxAt('barHover',b&&M(b.num)?b:null,'barbox hov'); });
@@ -1529,10 +1533,10 @@ function markBad(){ const svg=document.querySelector('#score svg'); if(!svg) ret
   const NS='http://www.w3.org/2000/svg', z=10;
   for(const row of osmd.GraphicSheet.MeasureList){ const gm=row[0]; if(!gm) continue; const k=GN(gm); if(!a.len.has(k)&&!a.range.has(k)) continue; const ps=gm.PositionAndShape;
     const r=document.createElementNS(NS,'rect'); r.setAttribute('class','badbar');
-    const mb=mbox(gm); r.setAttribute('x',mb.x*z); r.setAttribute('y',(mb.y-2.5)*z); r.setAttribute('width',mb.w*z); r.setAttribute('height',9*z);
+    const mb=mbox(gm); r.setAttribute('x',mb.x*z); r.setAttribute('y',mb.top*z); r.setAttribute('width',mb.w*z); r.setAttribute('height',(mb.bot-mb.top)*z);
     r.setAttribute('rx',6); r.setAttribute('fill','rgba(220,38,38,.16)'); r.setAttribute('stroke','rgba(220,38,38,.55)'); r.setAttribute('stroke-width',2);
     svg.insertBefore(r,svg.firstChild);
-    const w=document.createElementNS(NS,'text'); w.setAttribute('class','badbar'); w.setAttribute('x',(mb.x+mb.w)*z-16); w.setAttribute('y',(ps.AbsolutePosition.y-2.5)*z+16);
+    const w=document.createElementNS(NS,'text'); w.setAttribute('class','badbar'); w.setAttribute('x',(mb.x+mb.w)*z-16); w.setAttribute('y',mb.top*z+16);
     w.setAttribute('font-size','15'); w.setAttribute('fill','#b91c1c'); w.setAttribute('font-weight','700'); w.textContent='!'; svg.appendChild(w); } }
 new MutationObserver(()=>{ if(typeof editMode!=='undefined'&&editMode) setTimeout(markBad,0); }).observe(document.getElementById('score'),{childList:true});
 // shared parts (from the orchestra library or given by the admin) can only be changed by the admin;
