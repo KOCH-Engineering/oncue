@@ -690,6 +690,7 @@ function applySong(){ from.min=to.min=S.first; to.max=from.max=S.last; from.valu
   if(S.title) document.getElementById('ttl').textContent=S.title+(S.pn?' – '+S.pn:''); }
 // ---------- pause series ----------
 let runs=[];
+// the '· n valgt' count shows only when folded: unfolded, the blue chips show it, and a changing label would push them
 function buildRuns(){ const has=S.busy; runs=[];
   for(const m of S.measures){ if(has.has(m.num)||m.beats<4&&m.num===S.first) continue; const last=runs[runs.length-1];
     if(last&&last.g===m.g&&last.b===m.num-1) last.b=m.num; else runs.push({a:m.num,b:m.num,g:m.g,skip:false}); }
@@ -697,7 +698,7 @@ function buildRuns(){ const has=S.busy; runs=[];
   if(!runs.length) return;
   // foldable: a long list of rests would push the music down
   const lab=document.createElement('button'); lab.className='foldbtn';
-  const setLab=()=>{ const n=runs.filter(r=>r.skip).length; lab.textContent=(box.classList.contains('shut')?'▸ ':'▾ ')+'Spring pauser over ('+runs.length+')'+(n&&box.classList.contains('shut')?' · '+n+' valgt':'') // the count only when folded: unfolded the blue chips show it, and a changing label would push them; };
+  const setLab=()=>{ const n=runs.filter(r=>r.skip).length; lab.textContent=(box.classList.contains('shut')?'▸ ':'▾ ')+'Spring pauser over ('+runs.length+')'+(n&&box.classList.contains('shut')?' · '+n+' valgt':''); };
   let shut=runs.length>12; try{ const v=localStorage.getItem('na_pfold'); if(v!=null) shut=v==='1'; }catch(e){}
   box.classList.toggle('shut',shut); lab.onclick=()=>{ const f=!box.classList.contains('shut'); box.classList.toggle('shut',f); try{ localStorage.setItem('na_pfold',f?'1':'0'); }catch(e){} setLab(); };
   box.appendChild(lab); box._setLab=setLab; setLab();
