@@ -1528,7 +1528,7 @@ function openEditor(num){
   noteEditor(row,num);
   const sm=S.measures.find(x=>x.num===num), a=analyse(), why=[];
   const q=v=>{ const r=Math.round(v*4)/4; return (r===Math.floor(r)?r:String(r).replace('.',','))+' slag'; };
-  if(sm&&sm.bad) why.push('Takten har '+q(sm.len)+', men skal have '+q(sm.beats)+'.');
+  if(sm&&sm.bad&&Math.abs(sm.len-sm.beats)>1e-3) why.push('Takten har '+q(sm.len)+', men skal have '+q(sm.beats)+'.');
   if(a.range.has(num)) why.push('En tone ligger uden for, hvad instrumentet kan spille – nok læst forkert.');
   $('edWhy').textContent=why.join(' '); $('edWhy').hidden=!why.length;
   $('ed').hidden=false; document.body.classList.add('ed-open');
