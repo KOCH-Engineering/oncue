@@ -220,6 +220,15 @@ details.adm{margin:22px 2px 6px;border-top:1px solid #e8e2d8;padding-top:10px}
 details.adm>summary{list-style:none;cursor:pointer;font-size:13px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.4px;display:flex;align-items:center;gap:6px}
 details.adm>summary::-webkit-details-marker{display:none}details.adm>summary::before{content:'';width:7px;height:7px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(-45deg);transition:transform .15s;margin-right:4px}
 details.adm[open]>summary::before{transform:rotate(45deg)}
+/* ---- bar editor as a sheet over the lower part of the screen, the bar stays visible above it */
+.edsheet{position:fixed;left:50%;transform:translateX(-50%);bottom:0;width:min(640px,100vw);max-height:58vh;overflow-y:auto;overscroll-behavior:contain;background:#fff;border-radius:18px 18px 0 0;box-shadow:0 -8px 30px rgba(0,0,0,.18);z-index:35;padding:6px 16px calc(16px + env(safe-area-inset-bottom));box-sizing:border-box}
+.edhd{display:flex;align-items:flex-start;gap:8px;position:sticky;top:-6px;background:#fff;padding:4px 0 6px;z-index:1}.edhd>div{flex:1}.edhd b{font-size:18px}
+#edWhy{margin:4px 0 0;color:#b3261e;font-weight:600}
+.edsheet .edrow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0;padding:10px 0;border-top:1px solid #f0ebe3}
+.edsheet .edrow>span:first-child{flex-basis:100%;min-width:0;font-size:12.5px;font-weight:600;text-transform:uppercase;letter-spacing:.4px;color:var(--muted)}
+.edsheet .edrow button,.edsheet .edrow select,.edsheet .edrow input{height:38px;padding:0 12px;border-radius:10px;font-size:15px}
+.edsheet .edrow input[type=number]{width:70px}
+body.ed-open #score{padding-bottom:60vh}
 /* ---- new top: icons, chip, avatar, menus */
 .ico{display:block}
 header .bar button{display:inline-flex;align-items:center;justify-content:center;min-width:44px;height:44px;padding:0 10px}
@@ -481,7 +490,7 @@ header .bar button{display:inline-flex;align-items:center;justify-content:center
   </details>
 </section>
 <div id="edHint" class="hint edbar" hidden><div class="edrow1"><b>✏️ Ret noder</b><span class="small">Tryk på en takt for at rette den</span><button id="edDone" class="primary">Færdig</button></div><div id="edSus"></div></div>
-<section id="ed" class="panel" hidden><h2 id="edTitle"></h2><div id="edBody"></div><p><button onclick="document.getElementById('ed').hidden=true">Luk</button></p></section>
+<section id="ed" class="edsheet" hidden><div class="grab"></div><div class="edhd"><div><b id="edTitle"></b><p id="edWhy" class="small" hidden></p></div><button id="edClose" class="ib" aria-label="Luk"><svg class="ico" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div><div id="edBody"></div></section>
 <div id="pauses"></div>
 <div id="welcomeNew" class="welcome" hidden style="margin:10px 12px">
   <b>👋 Velkommen til OnCue!</b> Du har fået <b id="wnSong"></b>. Tryk <b>▶ Spil fra takt</b> nederst for at spille med – OnCue viser noderne, tæller pauserne og spiller din stemme.<br>
@@ -578,7 +587,7 @@ function parse(xml){
     const real=m.getAttribute('implicit')==='yes'?(cur-start):beats;
     const whole=!!m.querySelector('rest[measure=yes]');
     for(const w of m.querySelectorAll('words')){ const tx=w.textContent; if(/swing|shuffle/i.test(tx)){ swOn=true; swAny=true; } else if(/waltz|vals|straight|even|march|marcia|marsch|ballad|rock|latin|brightly|broadly|fervently|allargando|in one|maestoso|allegro|moderato|andante/i.test(tx)) swOn=false; }
-    measures.push({num,start,beats:real,bq,nb:Math.max(1,Math.round(real/bq)),g,sw:swOn,bad:!whole&&m.getAttribute('implicit')!=='yes'&&Math.abs((cur-start)-beats)>1e-3}); t=start+real;
+    measures.push({num,start,len:cur-start,beats:real,bq,nb:Math.max(1,Math.round(real/bq)),g,sw:swOn,bad:!whole&&m.getAttribute('implicit')!=='yes'&&Math.abs((cur-start)-beats)>1e-3}); t=start+real;
   }
   const words=[...d.querySelectorAll('words')].map(w=>w.textContent).join(' ');
   const tp=d.querySelector('sound[tempo]');
@@ -1511,7 +1520,15 @@ function openEditor(num){
     const a=[...m2.children].filter(c=>c.tagName==='attributes'); if(nx) a.forEach(x=>{ if(!nx.querySelector('time')||!x.querySelector('time')) nx.prepend(x); });
     m2.remove(); commit(d2,'Takt '+num+' slettet'); };
   noteEditor(row,num);
-  $('ed').hidden=false; }
+  const sm=S.measures.find(x=>x.num===num), a=analyse(), why=[];
+  const q=v=>{ const r=Math.round(v*4)/4; return (r===Math.floor(r)?r:String(r).replace('.',','))+' slag'; };
+  if(sm&&sm.bad) why.push('Takten har '+q(sm.len)+', men skal have '+q(sm.beats)+'.');
+  if(a.range.has(num)) why.push('En tone ligger uden for, hvad instrumentet kan spille – nok læst forkert.');
+  $('edWhy').textContent=why.join(' '); $('edWhy').hidden=!why.length;
+  $('ed').hidden=false; document.body.classList.add('ed-open');
+  requestAnimationFrame(()=>{ const r=barRect(num), hh=(document.querySelector('header')||{}).offsetHeight||0; if(r){ const eh=$('edHint').hidden?0:$('edHint').offsetHeight; const want=hh+eh+24; scrollBy({top:r.top-want,behavior:'smooth'}); } }); }
+$('edClose').onclick=()=>{ $('ed').hidden=true; };
+new MutationObserver(()=>{ if($('ed').hidden) document.body.classList.remove('ed-open'); }).observe($('ed'),{attributes:true,attributeFilter:['hidden']});
 // ---- per-note pitch editing: step up/down on the staff, or set ♯ ♭ ♮
 let edSel=0;
 function keyAt(d,num){ let f=0; for(const m of d.querySelectorAll('part > measure')){ const k=m.querySelector('key fifths'); if(k) f=+k.textContent; if(+m.getAttribute('number')===num) break; } return f; }
