@@ -736,7 +736,10 @@ function GN(g){ return g.MeasureNumber+NUMOFF; }
 function mbox(gm){ const ps=gm.PositionAndShape, bi=gm.beginInstructionsWidth>1.5?gm.beginInstructionsWidth-1.4:0;
   // top/bottom: the staff, or higher/lower if notes (chords, ledger lines, stems) reach outside it
   const t=Math.min(0,isFinite(ps.BorderMarginTop)?ps.BorderMarginTop:0), b=Math.max(4,isFinite(ps.BorderMarginBottom)?ps.BorderMarginBottom:4);
-  return {x:ps.AbsolutePosition.x+bi, y:ps.AbsolutePosition.y, w:ps.Size.width-bi, top:ps.AbsolutePosition.y+t-1.2, bot:ps.AbsolutePosition.y+b+1.2}; }
+  let top=ps.AbsolutePosition.y+t-1.2, bot=ps.AbsolutePosition.y+b+1.2;
+  // also what is drawn on the notes (accents, staccato, ties): the bar's own SVG group tells how high it really goes
+  try{ const el=document.querySelector('#score svg g.vf-measure[id="'+gm.MeasureNumber+'"]'); if(el){ const bb=el.getBBox(); if(bb.height>0){ top=Math.min(top,bb.y/10-0.5); bot=Math.max(bot,(bb.y+bb.height)/10+0.5); } } }catch(e){}
+  return {x:ps.AbsolutePosition.x+bi, y:ps.AbsolutePosition.y, w:ps.Size.width-bi, top, bot}; }
 function pageMarks(){ try{ const svg=document.querySelector('#score svg'); if(!svg) return; pageNav(); const NS='http://www.w3.org/2000/svg';
     (S.pages||[]).slice(1).forEach((p,i)=>{ const gm=osmd.GraphicSheet.MeasureList.map(r=>r[0]).find(g=>g&&GN(g)===p); if(!gm) return;
       const ps=gm.PositionAndShape, x=ps.AbsolutePosition.x*10, y=ps.AbsolutePosition.y*10;
