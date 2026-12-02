@@ -680,12 +680,12 @@ function parse(xml){
   const title=d.querySelector('work-title, movement-title')?.textContent||'';
   const pn=d.querySelector('score-part part-name')?.textContent||'';
   const pages=[measures[0].num, ...[...d.querySelectorAll('part:first-of-type > measure')].filter((m,i)=>i>0&&m.querySelector('print[new-page=yes]')).map(m=>+m.getAttribute('number'))];
-  return {pages,notes,measures,end:t,busy,first:measures[0].num,last:measures[measures.length-1].num,
+  return {pages,notes,measures,end:t,busy,first:Math.min(...measures.map(m=>m.num)),last:Math.max(...measures.map(m=>m.num)),
     swing:swAny,swingSections:swAny,tempo:tp?Math.round(+tp.getAttribute('tempo')):null,title,pn};
 }
 let S=parse(XML); /* applySong() called after controls are bound */
 function M(k){ return S.measures[k-S.first]; }
-function applySong(){ from.min=to.min=S.first; to.max=from.max=S.last; from.value=S.first; // includes the pickup bar to.value=S.last;
+function applySong(){ from.min=to.min=S.first; to.max=from.max=S.last; from.value=S.first; to.value=S.last; // from includes the pickup bar
   { const tv=S.tempo||120; tempo.value=tv; document.getElementById('tv').textContent=tv; }
   document.getElementById('swing').checked=S.swing;
   if(S.title) document.getElementById('ttl').textContent=S.title+(S.pn?' – '+S.pn:''); }
@@ -929,7 +929,8 @@ async function play(startAt,noCount,quick,atBeat){
   const bpm=+tempo.value, spq=60/bpm, tr=+document.getElementById('tr').value; tempo.dataset.playing=bpm;
   const a=Math.max(S.first,+(startAt??from.value)), b=Math.min(S.last,Math.max(a,+to.value));
   // selected pause series collapse to their last bar (as lead-in)
-  const list=[]; for(let k=a;k<=b;k++){ if(skipped(k) && k!==a) continue; list.push(M(k)); }
+  const list=[]; for(let k=a;k<=b;k++){ if(!M(k)||(skipped(k) && k!==a)) continue; list.push(M(k)); }
+  dlog('spiller takt '+a+'–'+b+' (sidste takt '+S.last+', til='+to.value+')');
   // a lead-in bar after a skipped pause (or a quick jump) is shortened to its last beat
   const short=m=>!S.busy.has(m.num)&&S.busy.has(m.num+1)&&((m.num===a&&quick)||(m.num!==a&&sel(m.num)));
   const sw=document.getElementById('swing').checked;
@@ -964,7 +965,7 @@ async function play(startAt,noCount,quick,atBeat){
     timers.push(setTimeout(()=>{curM=m.num; pos.textContent='Takt '+m.num; markNext(); markPage(pageOf(m.num));},Math.max(0,(st+(sh?(m.beats-m.bq)*spq:0)-ac.currentTime)*1000)));
     if(sh) tk(st+(m.beats-m.bq)*spq,false); // one cue click before the entry
     else if(clk!=='off') for(let i=0;i<m.nb;i++){ if(clk==='rest'&&sounding(m.start+i*m.bq)) continue; tk(st+i*m.bq*spq,i===0); } }
-  timers.push(setTimeout(()=>{ if(loop.checked&&playing) play(); else {playing=false; pausedAt=null; playIcon(false); pos.textContent='Færdig';} },(t0-ac.currentTime+acc*spq)*1000+50));
+  timers.push(setTimeout(()=>{ if(loop.checked&&playing) play(); else {playing=false; pausedAt=null; playIcon(false); pos.textContent='Færdig'; dlog('færdig efter takt '+b);} },(t0-ac.currentTime+acc*spq)*1000+50));
 }
 let curM=0, segs=[], raf=0, mt=[];
 let mark=null;
@@ -1285,9 +1286,11 @@ $('grbType').onchange=()=>{ $('grbKey').disabled=$('grbType').value==='chr'; };
 $('grbGo').onclick=async()=>{ if(grbPrev===null) grbPrev=curId||curDemo||''; $('grbBack').hidden=false; curId=null; if($('fing').value==='off') $('fing').value='num';
   await loadSong(scaleXml($('grbKey').value,$('grbType').value,$('grbRange').value)); $('tr').value=-2; $('snd').value='tp';
   $('song').value=''; document.getElementById('score').scrollIntoView({behavior:'smooth'}); };
+function barInfo(){ try{ const ns=S.measures.map(m=>m.num); let back=[],dup=[]; const seen=new Set(); ns.forEach((n,i)=>{ if(seen.has(n)) dup.push(n); seen.add(n); if(i&&n<ns[i-1]) back.push(ns[i-1]+'→'+n); });
+  return 'takter: '+ns.length+' ('+ns[0]+'…'+ns[ns.length-1]+', første '+S.first+', sidste '+S.last+') fra='+from.value+' til='+to.value+' loop='+loop.checked+(back.length?' · baglæns: '+back.slice(0,8).join(' '):'')+(dup.length?' · dubletter: '+dup.slice(0,8).join(' '):''); }catch(e){ return 'takter: ?'; } }
 $('dlogBtn').onclick=async ev=>{ ev.preventDefault(); dlog('fejllog kopieret');
   let bar=''; try{ const n=pickNum||curM||pausedAt; if(n){ const mm=xm(xdoc(),n); if(mm) bar='\ntakt '+n+' (MusicXML):\n'+new XMLSerializer().serializeToString(mm).slice(0,6000); } }catch(e){}
-  const txt='OnCue fejllog · '+new Date().toLocaleString('da-DK')+' · '+navigator.userAgent+'\nsang: '+((LIB.find(x=>x.id===curId)||{}).title||'demo')+'\n'+DLOG.join('\n')+bar;
+  const txt='OnCue fejllog · '+new Date().toLocaleString('da-DK')+' · '+navigator.userAgent+'\nsang: '+((LIB.find(x=>x.id===curId)||{}).title||'demo')+'\n'+barInfo()+'\n'+DLOG.join('\n')+bar;
   // show it in a sheet with the text selectable, and copy at once (two ways – iOS sometimes leaves the clipboard empty)
   let box=document.getElementById('logSheet'); if(!box){ box=document.createElement('div'); box.id='logSheet';
     box.innerHTML='<div class="sheetbg"></div><div class="sheet"><div class="sheethd"><h2>Fejllog</h2><button class="lgclose" aria-label="Luk">✕</button></div><textarea readonly></textarea><button class="primary bigbtn lgcopy">Kopiér</button><p class="small lgst"></p></div>';
