@@ -223,6 +223,7 @@ details.adm[open]>summary::before{transform:rotate(45deg)}
 /* ---- bar editor as a sheet over the lower part of the screen, the bar stays visible above it */
 .edsheet{position:fixed;left:50%;transform:translateX(-50%);bottom:0;width:min(640px,100vw);max-height:58vh;overflow-y:auto;overscroll-behavior:contain;background:#fff;border-radius:18px 18px 0 0;box-shadow:0 -8px 30px rgba(0,0,0,.18);z-index:35;padding:6px 16px calc(16px + env(safe-area-inset-bottom));box-sizing:border-box}
 .edhd{display:flex;align-items:flex-start;gap:8px;position:sticky;top:-6px;background:#fff;padding:4px 0 6px;z-index:1}.edhd>div{flex:1}.edhd b{font-size:18px}
+#edOrig{margin:2px 0 4px}.origcv{width:100%;height:auto;border-radius:8px;border:1px solid #e8e2d8;display:block}.orignote{margin:4px 0 6px;color:var(--muted)}
 #edWhy{margin:4px 0 0;color:#b3261e;font-weight:600}
 .edsheet .edrow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0;padding:10px 0;border-top:1px solid #f0ebe3}
 .edsheet .edrow>span:first-child{flex-basis:100%;min-width:0;font-size:12.5px;font-weight:600;text-transform:uppercase;letter-spacing:.4px;color:var(--muted)}
@@ -504,7 +505,7 @@ header .bar button{display:inline-flex;align-items:center;justify-content:center
   </details>
 </section>
 <div id="edHint" class="hint edbar" hidden><div class="edrow1"><b>✏️ Ret noder</b><span class="small">Tryk på en takt for at rette den</span><button id="edDone" class="primary">Færdig</button></div><div id="edSus"></div></div>
-<section id="ed" class="edsheet" hidden><div class="grab"></div><div class="edhd"><div><b id="edTitle"></b><p id="edWhy" class="small" hidden></p></div><button id="edClose" class="ib" aria-label="Luk"><svg class="ico" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div><div id="edBody"></div></section>
+<section id="ed" class="edsheet" hidden><div class="grab"></div><div class="edhd"><div><b id="edTitle"></b><p id="edWhy" class="small" hidden></p></div><button id="edClose" class="ib" aria-label="Luk"><svg class="ico" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div><div id="edOrig"></div><div id="edBody"></div></section>
 <div id="pauses"></div>
 <div id="welcomeNew" class="welcome" hidden style="margin:10px 12px">
   <b>👋 Velkommen til OnCue!</b> Du har fået <b id="wnSong"></b>. Tryk <b>▶ Spil fra takt</b> nederst for at spille med – OnCue viser noderne, tæller pauserne og spiller din stemme.<br>
@@ -1420,7 +1421,7 @@ $('impGo').onclick=async()=>{
       setStatus(j.msg+' · '+(sec>=60?Math.floor(sec/60)+' min '+(sec%60)+' s':sec+' s')); impProg(j.state==='running'||j.state==='queued'?(j.pct||0):null);
       if(j.state==='error') throw new Error(j.msg);
       if(j.state==='done'){
-        const s={id:'s'+Date.now(),title:$('impTitle').value.trim(),instr:$('impInstr').value,voice:vVal($('impVoice')),part:(vVal($('impVoice'))?vVal($('impVoice'))+' ':'')+$('impInstr').value,xml:j.xml,created:Date.now(),
+        const s={id:'s'+Date.now(),title:$('impTitle').value.trim(),instr:$('impInstr').value,voice:vVal($('impVoice')),part:(vVal($('impVoice'))?vVal($('impVoice'))+' ':'')+$('impInstr').value,xml:j.xml,scan:(j.info&&j.info.scan)||null,created:Date.now(),
           settings:{tempo:+($('impTempo').value||0)||null,swing:$('impSwing').checked,tr:$('impTr').value}};
         if(!s.title){ const d=new DOMParser().parseFromString(j.xml,'application/xml'); s.title=d.querySelector('work-title')?.textContent||'Ny sang'; }
         await DB.put(s); backupToProfile(s); await refreshLib(s.id); await openSong(s.id);
@@ -1546,6 +1547,7 @@ function openEditor(num){
   r3.querySelector('#edDel').onclick=()=>{ const d2=xdoc(), m2=xm(d2,num); const nx=m2.nextElementSibling;
     const a=[...m2.children].filter(c=>c.tagName==='attributes'); if(nx) a.forEach(x=>{ if(!nx.querySelector('time')||!x.querySelector('time')) nx.prepend(x); });
     m2.remove(); commit(d2,'Takt '+num+' slettet'); };
+  showOriginal(num);
   if(restVoice(m)!=null) row('Ekstra pause','<button id="edXr">Fjern den ekstra pause</button>').querySelector('#edXr').onclick=()=>{
     const d2=xdoc(), m2=xm(d2,num), i=restVoice(m2); if(i==null) return; let v=0, kill=[], lastB=null;
     for(const c of [...m2.children]){ if(c.tagName==='backup'){ if(v===i&&i>0) kill.push(c); v++; lastB=c; continue; } if(v===i&&c.tagName==='note') kill.push(c); if(v===i&&i===0&&c.tagName==='backup') kill.push(c); }
@@ -1560,6 +1562,21 @@ function openEditor(num){
   $('edWhy').textContent=why.join(' '); $('edWhy').hidden=!why.length;
   $('ed').hidden=false; document.body.classList.add('ed-open');
   requestAnimationFrame(()=>{ const r=barRect(num), hh=(document.querySelector('header')||{}).offsetHeight||0; if(r){ const eh=$('edHint').hidden?0:$('edHint').offsetHeight; const want=hh+eh+24; scrollBy({top:r.top-want,behavior:'smooth'}); } }); }
+// ---- the line from the scanned sheet, shown above the edit buttons, so you can see what the bar should be
+function showOriginal(num){ const box=$('edOrig'); box.innerHTML=''; const cur=LIB.find(x=>x.id===curId); const d=xdoc(), m=xm(d,num); if(!m) return;
+  const src=(m.getAttribute('oncue-src')||'').split(',').map(Number);
+  if(!cur||!cur.scan||!cur.scan.length||src.length<2||isNaN(src[0])){ box.innerHTML='<p class="small orignote">Originalen fra arket er ikke gemt for denne sang – den kommer med, når du scanner igen.</p>'; return; }
+  const pg=cur.scan[src[0]]; if(!pg||!pg.img) return; const st=pg.staffs[src[1]];
+  const same=[...d.querySelectorAll('part > measure')].filter(x=>x.getAttribute('oncue-src')===src.join(',')), k=same.indexOf(m), n=same.length;
+  const cv=document.createElement('canvas'); cv.className='origcv'; const cap=document.createElement('p'); cap.className='small orignote';
+  cap.textContent='Originalen fra arket – linje '+(src[1]+1)+', side '+(src[0]+1)+(n>1?' · takten er ca. nr. '+(k+1)+' af '+n+' på linjen':'');
+  box.append(cap,cv);
+  const im=new Image(); im.onload=()=>{ const W=im.naturalWidth, H=im.naturalHeight; let sx=0, sy=0, sw=W, sh=H*0.3;
+    if(st){ const [cx,cy,w,h]=st; sx=Math.max(0,(cx-w/2)*W-12); sw=Math.min(W-sx,w*W+24); sy=Math.max(0,(cy-h*1.7)*H); sh=Math.min(H-sy,h*3.4*H); }
+    const cw=Math.min(1200,Math.round(sw)), ch=Math.round(sh*cw/sw); cv.width=cw; cv.height=ch;
+    const g=cv.getContext('2d'); g.drawImage(im,sx,sy,sw,sh,0,0,cw,ch);
+    if(st&&n>1&&k>=0){ const lead=0.07, bw=(1-lead)/n, x0=(lead+k*bw)*cw; g.fillStyle='rgba(255,209,102,.18)'; g.fillRect(x0,0,bw*cw,ch); g.strokeStyle='rgba(200,140,0,.9)'; g.lineWidth=2; g.strokeRect(x0+1,1,bw*cw-2,ch-2); } };
+  im.src=pg.img; }
 $('edClose').onclick=()=>{ $('ed').hidden=true; };
 new MutationObserver(()=>{ if($('ed').hidden) document.body.classList.remove('ed-open'); }).observe($('ed'),{attributes:true,attributeFilter:['hidden']});
 // ---- per-note pitch editing: step up/down on the staff, or set ♯ ♭ ♮

@@ -332,10 +332,43 @@ def read_header(img_path: str) -> dict:
         return {}
 
 
+def page_scan(img: str, xml: str, page_no: int) -> dict:
+    """Keep a view of the scanned page so the app can show the original line next to a bar.
+    Uses homr's teaser (the page as homr saw it, staves outlined) and its staff positions, which share
+    one coordinate frame. Each measure in the page's MusicXML is tagged oncue-src="page,line"."""
+    import base64
+    from PIL import Image
+    out = {"img": "", "staffs": []}
+    try:
+        base = os.path.splitext(img)[0]
+        src = base + "_teaser.png" if os.path.exists(base + "_teaser.png") else img
+        im = Image.open(src).convert("RGB")
+        if im.width > 1400:
+            im = im.resize((1400, round(im.height * 1400 / im.width)))
+        buf = io.BytesIO(); im.save(buf, "JPEG", quality=68)
+        out["img"] = "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode()
+        if os.path.exists(base + ".txt"):
+            for ln in open(base + ".txt", encoding="utf-8"):
+                c = ln.split()
+                if len(c) >= 5:
+                    out["staffs"].append([round(float(v), 4) for v in c[1:5]])   # centre x, centre y, width, height (0..1)
+            out["staffs"].sort(key=lambda a: a[1])
+        t = ET.parse(xml); line = 0
+        for i, m in enumerate(t.getroot().find("part").findall("measure")):
+            pr = m.find("print")
+            if i > 0 and pr is not None and pr.get("new-system") == "yes":
+                line += 1
+            m.set("oncue-src", f"{page_no},{line}")
+        t.write(xml, encoding="UTF-8", xml_declaration=True)
+    except Exception as e:  # noqa: BLE001
+        print("page view failed:", e, flush=True)
+    return out
+
+
 def _run_homr(img: str, cwd: str, job: dict, i: int, n: int) -> tuple[int, str]:
     """Run homr on one page and turn its log into progress: 'Found 9 staffs' and
     'Running TrOmr inference on staff image 3' → side i af n · nodelinje 3 af 9 (and a percentage)."""
-    pr = subprocess.Popen(["homr", img], cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1)
+    pr = subprocess.Popen(["homr", "--write-staff-positions", img], cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1)
     killer = threading.Timer(HOMR_TIMEOUT, pr.kill); killer.start()
     tail, staffs, done = [], 0, 0
     try:
@@ -371,7 +404,7 @@ def run_job(jid: str):
         job["pages"] = len(pages)
         head = read_header(pages[0]) if pages else {}
         xmls = []
-        n = len(pages)
+        n = len(pages); scans = []
         for i, p in enumerate(pages):
             job.update(state="running", page=i + 1, msg=f"Side {i + 1} af {n} · finder nodelinjerne…",
                        pct=round(100 * i / n))
@@ -381,12 +414,14 @@ def run_job(jid: str):
                 raise InterruptedError("stopped")
             if rc != 0 or not os.path.exists(x):
                 raise RuntimeError(f"OMR fejlede på side {i + 1}: " + out[-400:])
+            scans.append(page_scan(p, x, i))
             xmls.append(x)
         job.update(msg="Sætter siderne sammen…", pct=99)
         tree = merge_pages(xmls)
         info = autofix(tree, job["title"] or head.get("title", ""), job["part"], job["tempo"])
         set_credits(tree, head.get("composer"), head.get("arranger"))
         info["head"] = head
+        info["scan"] = scans
         buf = io.BytesIO(); tree.write(buf, encoding="UTF-8", xml_declaration=True)
         job.update(state="done", msg="Færdig", xml=buf.getvalue().decode("utf-8"), info=info)
     except InterruptedError:
