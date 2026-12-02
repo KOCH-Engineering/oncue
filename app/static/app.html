@@ -110,6 +110,25 @@ header.folded #settings{display:none}
 #pauses.shut .chip,#pauses.shut>button:not(.foldbtn){display:none}
 .foldbtn{border:0;background:none;font-size:14px;color:var(--fg,#222);padding:4px 2px;cursor:pointer;font-weight:600}
 #edSus.shut button:not(.foldbtn){display:none}
+#navrow{display:flex;gap:6px;padding-top:6px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+#navrow::-webkit-scrollbar{display:none}
+#navrow button{flex:none;display:flex;align-items:center;gap:5px;padding:6px 11px}
+#navrow .ic{font-size:17px;line-height:1}
+#settings{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:10px;align-items:start;padding-top:8px;max-height:calc(100dvh - 150px);overflow-y:auto;overscroll-behavior:contain}
+.sgrp{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;align-content:flex-start;border:1px solid #e8e2d8;border-radius:10px;padding:6px 12px 10px;background:#fcfbf9}
+.sgrp h4{flex-basis:100%;margin:2px 0 0;font-size:13px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted)}
+.setclose{grid-column:1/-1;margin:0;text-align:right}
+header.folded #settings{display:none!important}
+.panel{scroll-margin-top:calc(var(--hh,60px) + 8px)}
+@media(max-width:700px){
+ #navrow{gap:4px;justify-content:space-between}
+ #navrow button{flex-direction:column;gap:1px;padding:4px 6px;min-width:46px}
+ #navrow .ic{font-size:20px} #navrow .tx{font-size:11px;display:inline!important}
+ #settings{grid-template-columns:minmax(0,1fr);max-height:calc(100dvh - 170px)}
+ .sgrp{gap:8px 12px;min-width:0}
+ .sgrp label{max-width:100%;flex-wrap:wrap} .sgrp select{max-width:100%} #tr{max-width:calc(100vw - 130px)}
+ #tempo{width:110px} #from,#to{width:4.2em}
+}
 </style></head><body>
 <header>
   <div class="bar">
@@ -120,34 +139,45 @@ header.folded #settings{display:none}
   <span id="beats"></span>
   <button id="gear" aria-expanded="false" title="Indstillinger">⚙️<span class="lbl"> Indstillinger</span></button>
   </div>
+  <div id="navrow">
+  <button id="btnLib" title="Orkestrets lager"><span class="ic">📚</span><span class="tx">Lager</span></button>
+  <button id="btnImport" title="Importér noder"><span class="ic">📥</span><span class="tx">Importér</span></button>
+  <button id="btnGrb" title="Grebstabel"><span class="ic">🎺</span><span class="tx">Greb</span></button>
+  <button id="btnProf" title="Din profil"><span class="ic">👤</span><span class="tx">Profil</span></button>
+  <button id="btnEdit" title="Ret noder"><span class="ic">✏️</span><span class="tx">Ret</span></button>
+  <button id="btnInfo" title="Om sangen og andre stemmer"><span class="ic">ⓘ</span><span class="tx">Info</span></button>
+  <button id="btnLink" title="Del et link til sangen ved en bestemt takt med tempo og loop"><span class="ic">🔗</span><span class="tx">Del</span></button>
+  </div>
+  <input type="file" id="file" multiple accept=".musicxml,.xml,application/vnd.recordare.musicxml+xml" style="display:none">
   <div id="settings">
+  <div class="sgrp"><h4>👤 Mig</h4>
   <label>Mit instrument <select id="meInstr"></select></label>
   <label>Min stemme <select id="meVoice"></select></label>
   <label><input type="checkbox" id="meOnly"> Vis kun mit instrument</label>
-  <label>Sang <select id="song"></select></label>
-  <button id="btnLib">📚 Orkestrets lager</button>
-  <button id="btnImport">📥 Importér</button>
-  <button id="btnGrb">🎺 Greb</button>
-  <button id="btnProf">👤 Profil</button>
-  <button id="btnEdit">✏️ Ret</button>
-  <button id="btnInfo">ⓘ</button>
-  <button id="btnLink" title="Del et link til sangen ved en bestemt takt med tempo og loop">🔗 Del</button>
-  <input type="file" id="file" multiple accept=".musicxml,.xml,application/vnd.recordare.musicxml+xml" style="display:none">
+  <label style="display:none">Sang <select id="song"></select></label>
+  </div>
+  <div class="sgrp"><h4>▶︎ Afspilning</h4>
   <label>Tempo <input type="range" id="tempo" min="50" max="160" value="120"><span id="tv">120</span></label>
   <label>Fra takt <input type="number" id="from" min="1" value="1"></label>
   <label>til <input type="number" id="to" min="1" value="63"></label>
   <label><input type="checkbox" id="loop"> Loop</label>
   <label><input type="checkbox" id="swing"> Swing</label>
+  <label><input type="checkbox" id="count" checked> Indtælling</label>
   <label><input type="checkbox" id="cues" checked> Spil små noder (stik/forslag)</label>
-  <label>Ventilgreb <select id="fing"><option value="off">Fra</option><option value="circ">Cirkler</option><option value="num">Tal</option></select></label>
-  <label>Stemning <select id="tr"><option value="-2" selected>B♭-trompet / kornet / klarinet</option><option value="-14">B♭ tenorsax / baryton (TC)</option><option value="-9">E♭ altsax / althorn</option><option value="-21">E♭ barytonsax</option><option value="3">E♭ klarinet / E♭ kornet</option><option value="-7">F horn</option><option value="0">C – fløjte / obo / C-trompet / basun / tuba (klingende)</option><option value="12">Piccolofløjte (klinger 8va)</option></select></label>
+  </div>
+  <div class="sgrp"><h4>🔊 Lyd og stemning</h4>
   <label>Klang <select id="snd"><option value="tp" selected>Trompet</option><option value="fl">Fløjte</option><option value="cl">Klarinet</option><option value="as">Altsax</option><option value="ts">Tenorsax</option><option value="hn">Horn / althorn</option><option value="tb">Basun</option><option value="perc">Slagtøj (rytme)</option><option value="syn">Syntetisk</option></select></label>
   <span id="sndInfo" style="font-size:13px;color:var(--muted)"></span>
-  <label><input type="checkbox" id="count" checked> Indtælling</label>
+  <label>Stemning <select id="tr"><option value="-2" selected>B♭-trompet / kornet / klarinet</option><option value="-14">B♭ tenorsax / baryton (TC)</option><option value="-9">E♭ altsax / althorn</option><option value="-21">E♭ barytonsax</option><option value="3">E♭ klarinet / E♭ kornet</option><option value="-7">F horn</option><option value="0">C – fløjte / obo / C-trompet / basun / tuba (klingende)</option><option value="12">Piccolofløjte (klinger 8va)</option></select></label>
   <label>🎺 Lydstyrke <input type="range" id="vTp" min="0" max="150" value="100"></label>
   <label>🥁 Metronom-lyd <input type="range" id="vClk" min="0" max="300" value="100"></label>
-  <label>Metronom (lys) <select id="blink"><option value="off">Fra</option><option value="on" selected>Til</option></select></label>
   <label>Metronom (lyd) <select id="click"><option value="off">Fra</option><option value="all">Alle slag</option><option value="rest" selected>I pauser</option></select></label>
+  </div>
+  <div class="sgrp"><h4>👁 Visning</h4>
+  <label>Ventilgreb <select id="fing"><option value="off">Fra</option><option value="circ">Cirkler</option><option value="num">Tal</option></select></label>
+  <label>Metronom (lys) <select id="blink"><option value="off">Fra</option><option value="on" selected>Til</option></select></label>
+  </div>
+  <p class="setclose"><button id="setClose">✓ Luk indstillinger</button></p>
   </div>
   <div id="ttlrow"><button id="prevSong" title="Forrige sang">‹</button><select id="songQuick" aria-label="Sang"></select><button id="nextSong" title="Næste sang">›</button><span id="pagesNav"></span><h1 id="ttl" hidden></h1></div>
   <div id="pbar" hidden><div id="pfill"></div><span id="ptxt"></span></div>
@@ -1447,6 +1477,13 @@ if('serviceWorker' in navigator && location.protocol==='https:') navigator.servi
   const step=d=>{ const o=[...main.options].filter(o=>o.value!==''||main.options.length===1); if(!o.length) return;
     let i=o.findIndex(x=>x.value===main.value); i=(i+d+o.length)%o.length; go(o[i].value); };
   document.getElementById('prevSong').onclick=()=>step(-1); document.getElementById('nextSong').onclick=()=>step(1); }
+// a page (Import, Profil, Greb …) that opens folds the settings away and is scrolled into view below the header
+{ const H=document.querySelector('header'), G=document.getElementById('gear');
+  document.getElementById('setClose').onclick=()=>{ if(!H.classList.contains('folded')) G.click(); };
+  const obs=new MutationObserver(ms=>{ for(const m of ms){ const el=m.target; if(el.hidden) continue;
+      if(!H.classList.contains('folded')) G.click();
+      if(el.id!=='ed') setTimeout(()=>el.scrollIntoView({behavior:'smooth',block:'start'}),60); break; } });
+  document.querySelectorAll('section.panel').forEach(p=>obs.observe(p,{attributes:true,attributeFilter:['hidden']})); }
 </script><script>
 // build info, plus a red dot when GitHub has built a newer image that the server hasn't pulled yet
 function showVer(){ fetch('/api/version',{cache:'no-store'}).then(r=>r.json()).then(v=>{const e=document.getElementById('ver');if(!e)return;
