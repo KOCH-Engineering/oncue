@@ -32,6 +32,7 @@ body:not(.is-playing) #pbar[hidden]{display:none!important}
 #pauses .chip{display:flex;align-items:center;gap:6px;padding:4px 10px;white-space:nowrap;border:1px solid #d6cfc4;border-radius:20px;background:#fff;cursor:pointer;user-select:none}
 #pauses .chip.on{background:#dbe8fb;border-color:var(--acc)}
 #pauses .chip input{display:none}
+#pauses:not(.shut):not(:empty){position:sticky;top:var(--hh,60px);z-index:4;background:var(--bg);padding-top:6px;padding-bottom:6px;margin-top:2px} /* stays in view while you scroll to see the greyed bars */
 [hidden]{display:none!important}
 .modal{position:fixed;inset:0;background:#0006;z-index:60;display:flex;align-items:flex-start;justify-content:center;padding:60px 12px;overflow:auto}
 .mbox{background:#fff;border-radius:14px;padding:14px 18px;max-width:640px;width:100%;box-shadow:0 10px 40px #0005}
@@ -1083,7 +1084,7 @@ let tempoT=0;
 const tempoApply=()=>{ dlog('tempo → '+tempo.value); if(!playing) return; const p=nowPos(); if(!p) return play(Math.max(S.first,curM),true); play(p.num,true,false,p.beat); };
 document.getElementById('tempo').addEventListener('input',()=>{ clearTimeout(tempoT); tempoT=setTimeout(tempoApply,250); });
 document.getElementById('fing').onchange=()=>renderScore();
-const setHH=()=>document.documentElement.style.setProperty('--hh',document.querySelector('header').offsetHeight+'px'); setHH(); addEventListener('resize',setHH);
+const setHH=()=>document.documentElement.style.setProperty('--hh',document.querySelector('header').offsetHeight+'px'); setHH(); addEventListener('resize',setHH); try{ new ResizeObserver(setHH).observe(document.querySelector('header')); }catch(e){}
 document.getElementById('next').onclick=nextEntry; document.getElementById('next').disabled=false;
 async function loadSong(x,name){ dlog('indlæs sang '+(name||'')); await osmdReady; stop(); try{ S=parse(x); buildRuns(); }catch(err){ pos.textContent='Kunne ikke læse filen'; return; }
   applySong(); if(!S.title&&name) document.getElementById('ttl').textContent=name; pos.textContent='Takt –'; curM=0;
