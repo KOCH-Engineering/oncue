@@ -708,6 +708,13 @@ buildRuns();
 // don't pull the page back while the user is scrolling to find a bar
 let userScrollT=0; for(const ev of ['touchmove','wheel']) addEventListener(ev,()=>userScrollT=Date.now(),{passive:true});
 let osmd=null, curXML='';
+// keep the music in view: one calm scroll when the line you play leaves the screen – never while you scroll
+// or zoom yourself, at most every 1.5 s, and the line lands a third down the screen (no back-and-forth)
+let followT=0;
+function follow(rr){ if(zoomed()||Date.now()-userScrollT<4000||Date.now()-followT<1500) return;
+  const top=(document.querySelector('header')?.offsetHeight||0)+40; if(rr.top>=top&&rr.bottom<=innerHeight-90) return;
+  followT=Date.now(); const target=top+(innerHeight-top)*0.25; scrollTo({top:scrollY+rr.top-target,behavior:'smooth'}); }
+
 const zoomed=()=>!!(window.visualViewport&&visualViewport.scale>1.05);
 // written-pitch valve chart for B♭ trumpet: midi -> valves
 const VALVES={54:'123',55:'13',56:'23',57:'12',58:'1',59:'2',60:'',61:'123',62:'13',63:'23',64:'12',65:'1',66:'2',67:'',68:'23',69:'12',70:'1',71:'2',72:'',73:'12',74:'1',75:'2',76:'',77:'1',78:'2',79:'',80:'23',81:'12',82:'1',83:'2',84:''};
@@ -793,7 +800,7 @@ function cursorTo(q){ // q in quarters
     if(!before(c.iterator)) c.reset();
     while(!c.iterator.EndReached){ const it=c.iterator.clone(); it.moveToNext(); if(it.EndReached||!before(it)) break; c.next(); }
     const el=c.cursorElement, rr=el.getBoundingClientRect(), top=(document.querySelector('header').offsetHeight||0)+60;
-    if(!zoomed()&&!mark&&Date.now()-userScrollT>4000&&(rr.top<top||rr.bottom>innerHeight-20)) el.scrollIntoView({block:'center',behavior:'smooth'});
+    if(!mark) follow(rr);
   }catch(e){}
 }
 // ---------- audio ----------
@@ -944,13 +951,14 @@ function scoreMark(num,f){ // frame on the current bar in the score; inside a pa
   try{ const svg=document.querySelector('#score svg'); if(!svg||!osmd) return;
     if(!mark||mark.num!==num){ clearMark();
       const gm=osmd.GraphicSheet.MeasureList.map(row=>row[0]).find(g=>g&&GN(g)===num); if(!gm) return;
-      const z=10, mb=mbox(gm), x=mb.x*z, y=(mb.y-1.5)*z, w=mb.w*z, h=7*z;
+      const z=10, mb=mbox(gm), x=mb.x*z-3, y=mb.top*z, w=mb.w*z+3, h=(mb.bot-mb.top)*z;
+      { const pk=document.getElementById('barPick'); if(pk) pk.remove(); } // the rest's own frame takes over from the start frame
       const NS='http://www.w3.org/2000/svg', g=document.createElementNS(NS,'g');
       const bg=document.createElementNS(NS,'rect'); bg.setAttribute('x',x); bg.setAttribute('y',y); bg.setAttribute('width',w); bg.setAttribute('height',h);
       bg.setAttribute('rx',6); bg.setAttribute('fill','none'); bg.setAttribute('stroke','#1f5fc4'); bg.setAttribute('stroke-width',2.5);
       const fl=document.createElementNS(NS,'rect'); fl.setAttribute('x',x); fl.setAttribute('y',y); fl.setAttribute('height',h); fl.setAttribute('rx',6); fl.setAttribute('fill','#1f5fc4'); fl.setAttribute('fill-opacity',.22);
       g.append(fl,bg); svg.insertBefore(g,svg.firstChild); mark={num,g,fl,w}; const rr=bg.getBoundingClientRect(), top=(document.querySelector('header').offsetHeight||0)+60;
-      if(!zoomed()&&Date.now()-userScrollT>4000&&(rr.top<top||rr.bottom>innerHeight-20)) bg.scrollIntoView({block:'center',behavior:'smooth'}); }
+      follow(rr); }
     mark.fl.setAttribute('width',f==null?0:Math.max(0,Math.min(1,f))*mark.w); }catch(e){} }
 function clearMark(){ if(mark){ mark.g.remove(); mark=null; } }
 function pTick(){ raf=0; const pb=document.getElementById('pbar');
