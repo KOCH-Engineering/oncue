@@ -13,7 +13,8 @@ services:
       MAX_PAGES: "${MAX_PAGES:-12}"
       HOMR_TIMEOUT: "${HOMR_TIMEOUT:-1500}"
       ADMIN_CODE: "${ADMIN_CODE:-}"
-      BOX_LINK: "${BOX_LINK:-}"   # shared Box folder with the orchestra's sheet music (set in Portainer, never in git)
+      BOX_LINK: "${BOX_LINK:-}"
+      NOTIFY_URL: "${NOTIFY_URL:-}"   # besked når en ny version kører, f.eks. Home Assistant-webhook (sættes i Portainer)   # shared Box folder with the orchestra's sheet music (set in Portainer, never in git)
     volumes:
       - oncue-data:/data        # admin share codes survive updates
     deploy:

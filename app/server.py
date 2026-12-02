@@ -171,6 +171,45 @@ JOBS_DIR = os.environ.get("JOBS_DIR", os.path.join(os.environ.get("DATA_DIR", "/
 _stopping = threading.Event()   # set on shutdown: an interrupted job is left on disk to be resumed
 
 
+# ---- tell the owner when a new version is running: POST to NOTIFY_URL (a Home Assistant webhook, ntfy topic, …)
+NOTIFY_URL = os.environ.get("NOTIFY_URL", "").strip()
+
+
+def _notify_version():
+    import urllib.request
+    sha = os.environ.get("ONCUE_SHA", "dev")
+    if not NOTIFY_URL or sha == "dev":
+        return
+    mark = os.path.join(os.environ.get("DATA_DIR", "/data"), "notified_version.txt")
+    try:
+        if open(mark, encoding="utf-8").read().strip() == sha:
+            return  # only once per version, not on every restart
+    except OSError:
+        pass
+    time.sleep(5)
+    build = os.environ.get("ONCUE_BUILD", "0"); when = os.environ.get("ONCUE_BUILD_DATE", "")
+    waiting = sum(1 for j in jobs.values() if j.get("state") in ("queued", "running"))
+    msg = f"Build {build} · sha-{sha[:7]} kører nu" + (f" (bygget {when})" if when else "") + \
+          (f". {waiting} scanning(er) fortsætter." if waiting else ".")
+    try:
+        if "ntfy" in NOTIFY_URL:
+            req = urllib.request.Request(NOTIFY_URL, data=msg.encode("utf-8"), headers={"Title": "OnCue opdateret", "Tags": "musical_note"})
+        else:
+            body = json.dumps({"title": "OnCue opdateret", "message": msg, "build": build, "sha": sha[:7]}).encode("utf-8")
+            req = urllib.request.Request(NOTIFY_URL, data=body, headers={"Content-Type": "application/json"})
+        urllib.request.urlopen(req, timeout=15).read()
+        with open(mark, "w", encoding="utf-8") as f:
+            f.write(sha)
+        print("version notice sent:", msg, flush=True)
+    except Exception as e:  # noqa: BLE001
+        print("version notice failed:", e, flush=True)
+
+
+@app.on_event("startup")
+def _on_startup():
+    threading.Thread(target=_notify_version, daemon=True).start()
+
+
 @app.on_event("shutdown")
 def _on_shutdown():
     _stopping.set()

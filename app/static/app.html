@@ -159,6 +159,8 @@ body.on-page .pghd{position:sticky;top:0;z-index:6;background:#fff;padding-top:6
 .addpg input{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer}
 .linkbtn{border:0!important;background:none!important;color:var(--muted)!important;text-decoration:underline;font-size:14px}
 #impGo{width:100%;height:52px;font-size:18px;font-weight:650;border-radius:12px}
+#toast{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translate(-50%,20px);background:#1d1b18;color:#fff;padding:12px 18px;border-radius:12px;font-size:15px;box-shadow:0 8px 24px rgba(0,0,0,.25);opacity:0;pointer-events:none;transition:all .25s;z-index:60;max-width:calc(100vw - 32px)}
+#toast.on{opacity:1;transform:translate(-50%,0)}
 /* ---- new top: icons, chip, avatar, menus */
 .ico{display:block}
 header .bar button{display:inline-flex;align-items:center;justify-content:center;min-width:44px;height:44px;padding:0 10px}
@@ -1187,7 +1189,11 @@ async function loadPdfThumbs(e){ try{ const fd=new FormData(); fd.append('file',
   catch(err){ e.err=err.message; drawPages(); setStatus('⚠️ Kunne ikke vise siderne i '+e.f.name+': '+err.message+(/kode/i.test(err.message)?' – udfyld orkesterkoden og vælg filen igen.':''),true); } }
 // ---- the orchestra's shared Box folder (read-only, via the server)
 let boxStack=[{id:'',name:'Nodearkiv'}], boxItems=[];
-let boxOn=false; fetch('api/version',{cache:'no-store'}).then(r=>r.json()).then(v=>{ boxOn=!!v.box; if(!boxOn) $('boxHint').textContent='Ikke sat op endnu – en admin kan indsætte orkestrets Box-link'; }).catch(()=>{});
+// a short notice the first time the app opens after an update
+function toast(t){ let e=document.getElementById('toast'); if(!e){ e=document.createElement('div'); e.id='toast'; e.setAttribute('role','status'); document.body.appendChild(e); }
+  e.textContent=t; e.classList.add('on'); clearTimeout(e._t); e._t=setTimeout(()=>e.classList.remove('on'),4500); }
+let boxOn=false; fetch('api/version',{cache:'no-store'}).then(r=>r.json()).then(v=>{ boxOn=!!v.box;
+  try{ const seen=localStorage.getItem('oncue_seen'); if(v.sha&&v.sha!=='dev'&&seen&&seen!==v.short) toast('✓ OnCue er opdateret – build '+v.build+' · sha-'+v.short); if(v.short) localStorage.setItem('oncue_seen',v.short); }catch(e){} if(!boxOn) $('boxHint').textContent='Ikke sat op endnu – en admin kan indsætte orkestrets Box-link'; }).catch(()=>{});
 async function boxLoad(){ const cur=boxStack[boxStack.length-1]; $('boxList').innerHTML='<div class="small">Henter…</div>'; $('boxFilter').value='';
   $('boxCrumbs').innerHTML=''; boxStack.forEach((c,i)=>{ const a=document.createElement('a'); a.href='#'; a.textContent=c.name; a.onclick=ev=>{ ev.preventDefault(); boxStack=boxStack.slice(0,i+1); boxLoad(); };
     if(i) $('boxCrumbs').append(' › '); $('boxCrumbs').appendChild(a); });
