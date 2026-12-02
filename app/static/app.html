@@ -332,7 +332,7 @@ header .bar button{display:inline-flex;align-items:center;justify-content:center
 <header>
   <div class="bar">
   <button id="play" class="primary" aria-label="Afspil"><svg class="ico" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 3 20 12 6 21 6 3"/></svg></button>
-  <button id="stop" class="ctx" aria-label="Stop – tilbage til start" hidden><svg class="ico" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="5" width="14" height="14" rx="2"/></svg></button>
+  <button id="stop" class="ctx" aria-label="Til start" title="Til start (Home)" hidden><svg class="ico" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="5" x2="5" y2="19"/><polygon points="19 5 9 12 19 19 19 5"/></svg></button>
   <button id="next" aria-label="Spring pause over"><svg class="ico" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" x2="19" y1="5" y2="19"/></svg></button>
   <span id="pos">Takt –</span>
   <span id="beats"></span>
@@ -894,8 +894,10 @@ function beatInScore(i,n,num){ // a row of beat boxes right above the bar being 
     [...beatG.children].forEach((r,k)=>{ r.setAttribute('fill',k===i?col:'#e6e0d6'); r.setAttribute('fill-opacity',k===i?0.55:0.6); }); }catch(e){} }
 function beatsOff(){ const b=document.getElementById('beats'); if(b) b.innerHTML=''; if(beatG){ beatG.remove(); beatG=null; } }
 function tick(t0,hi){ const o=ac.createOscillator(), g=ac.createGain(); o.frequency.value=hi?1600:1100; g.gain.setValueAtTime(0.3,t0); g.gain.exponentialRampToValueAtTime(0.001,t0+0.05); o.connect(g); g.connect(clickBus); o.start(t0); o.stop(t0+0.06); }
+function updToStart(on){ const st=document.getElementById('stop'); if(!st) return; const p=on??playing; let atStart=true; try{ atStart=!p&&pausedAt==null&&(+from.value===S.first); }catch(e){} st.hidden=atStart; }
+setInterval(()=>updToStart(),300);
 function playIcon(on){ const b=document.getElementById('play'); if(b){ b.innerHTML=on?'<svg class="ico" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>':'<svg class="ico" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 3 20 12 6 21 6 3"/></svg>'; b.setAttribute('aria-label',on?'Pause':(pausedAt?'Fortsæt':'Afspil')); }
-  const st=document.getElementById('stop'); if(st) st.hidden=!(on||pausedAt!=null); document.body.classList.toggle('is-playing',!!on); }
+  updToStart(on); document.body.classList.toggle('is-playing',!!on); }
 let pausedAt=null;
 function stop(){ playing=false; timers.forEach(clearTimeout); timers=[]; if(master){master.disconnect(); if(clickBus) clickBus.disconnect(); mkMaster();} playIcon(false); beatsOff(); const fs=document.getElementById('fskip'); if(fs) fs.hidden=true; }
 let playGen=0; // each call to play() gets a number; an older call still waiting for sounds must not start too
@@ -1012,7 +1014,7 @@ document.addEventListener('keydown',e=>{ const t=e.target, typing=/INPUT|TEXTARE
   if(typing||e.ctrlKey||e.metaKey||e.altKey) return;
   if(e.code==='Space'){ e.preventDefault(); if(document.activeElement&&document.activeElement.blur) document.activeElement.blur(); document.getElementById('play').click(); }
   else if((e.code==='ArrowRight'||e.code==='KeyS')&&playing){ e.preventDefault(); nextEntry(); }
-  else if(e.code==='Escape'){ const b=document.getElementById('stop'); if(b) b.click(); } });
+  else if(e.code==='Escape'||e.code==='Home'){ const b=document.getElementById('stop'); if(b) b.click(); } });
 document.getElementById('play').onclick=()=>{ dlog('knap ▶/⏸ trykket'); // start / pause / continue
   if(playing){ const at=Math.max(S.first,curM||+from.value); stop(); pausedAt=at; playIcon(false); pos.textContent='⏸︎ Takt '+at; }
   else if(pausedAt!=null){ const at=pausedAt; play(at,true); }
@@ -1073,7 +1075,7 @@ document.getElementById('next').onclick=nextEntry; document.getElementById('next
 async function loadSong(x,name){ dlog('indlæs sang '+(name||'')); await osmdReady; stop(); try{ S=parse(x); buildRuns(); }catch(err){ pos.textContent='Kunne ikke læse filen'; return; }
   applySong(); if(!S.title&&name) document.getElementById('ttl').textContent=name; pos.textContent='Takt –'; curM=0;
   curXML=x; await renderScore(); }
-document.getElementById('stop').onclick=()=>{ dlog('knap ■ stop'); stop(); endLoopOne(); boxAt('barPick',null); pickNum=null; pausedAt=null; playIcon(false); curM=0; showStartBtn(null); from.value=S.first; pos.textContent='Takt –'; try{ cursorTo(M(S.first).start); markPage(pageOf(S.first)); }catch(e){} }; // stop = back to the very beginning (pickup included)
+document.getElementById('stop').onclick=()=>{ dlog('knap ⏮ til start'); if(playing){ endLoopOne(); boxAt('barPick',null); pickNum=null; showStartBtn(null); from.value=S.first; play(S.first); return; } stop(); endLoopOne(); boxAt('barPick',null); pickNum=null; pausedAt=null; playIcon(false); curM=0; showStartBtn(null); from.value=S.first; pos.textContent='Takt –'; try{ cursorTo(M(S.first).start); markPage(pageOf(S.first)); }catch(e){} }; // ⏮ = back to the very beginning (pickup included); ▶/⏸ pauses and resumes where it got to
 
 // ================= library (IndexedDB on this device) =================
 const DB={ db:null,
