@@ -293,6 +293,9 @@ rect.barbox{pointer-events:none;outline:none!important}
 rect.barbox.pick{fill:rgba(30,142,62,.07);stroke:#1e8e3e;stroke-width:3;transition:opacity 1s}
 rect.barbox.hov{fill:rgba(31,95,196,.10);stroke:rgba(31,95,196,.35);stroke-width:1.5}
 rect.barbox.fade{opacity:0}
+rect.skipbox{pointer-events:none;outline:none!important;fill:rgba(110,110,110,.14);stroke:rgba(110,110,110,.45);stroke-width:1.5;stroke-dasharray:6 4}
+rect.skipbox.hov{fill:rgba(31,95,196,.10);stroke:rgba(31,95,196,.6);stroke-dasharray:none}
+text.skiplab{pointer-events:none;font:600 22px system-ui,sans-serif;fill:#777}
 #staleBar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom));z-index:70;display:flex;align-items:center;gap:12px;background:#1d1b18;color:#fff;padding:10px 12px 10px 16px;border-radius:14px;box-shadow:0 8px 24px rgba(0,0,0,.25);font-size:15px;white-space:nowrap}
 #staleBar button{border:0;background:var(--acc);color:#fff;font-weight:600;border-radius:10px;height:36px;padding:0 14px}
 #logSheet{position:fixed;inset:0;z-index:80}#logSheet .sheet{display:flex;flex-direction:column;gap:8px;padding:8px 14px calc(16px + env(safe-area-inset-bottom))}
@@ -701,9 +704,18 @@ function buildRuns(){ const has=S.busy; runs=[];
   const all=document.createElement('button'); all.textContent='Alle'; all.onclick=()=>{ const v=!runs.every(r=>r.skip); runs.forEach(r=>r.skip=v); paint(); }; box.appendChild(all);
   runs.forEach((r,i)=>{ const c=document.createElement('label'); c.className='chip';
     c.innerHTML='<input type="checkbox"> '+(r.a===r.b?'T. '+r.a:'T. '+r.a+'–'+r.b+' ('+(r.b-r.a+1)+')');
-    c.querySelector('input').onchange=e=>{ r.skip=e.target.checked; paint(); }; r.el=c; box.appendChild(c); });
+    c.querySelector('input').onchange=e=>{ r.skip=e.target.checked; paint(); }; r.el=c; c.onmouseenter=()=>{ skipHov=r; markSkips(); }; c.onmouseleave=()=>{ skipHov=null; markSkips(); }; box.appendChild(c); });
   paint(); }
-function paint(){ runs.forEach(r=>{ r.el.classList.toggle('on',r.skip); r.el.querySelector('input').checked=r.skip; }); const b=document.getElementById('pauses'); if(b._setLab) b._setLab(); }
+function paint(){ runs.forEach(r=>{ r.el.classList.toggle('on',r.skip); r.el.querySelector('input').checked=r.skip; }); const b=document.getElementById('pauses'); if(b._setLab) b._setLab();  markSkips(); }
+// bars that will be skipped are greyed in the score; hovering a chip outlines the bars it covers
+let skipHov=null;
+function markSkips(){ try{ const svg=document.querySelector('#score svg'); if(!svg||!osmd||!osmd.GraphicSheet) return; svg.querySelectorAll('.skipbox,.skiplab').forEach(e=>e.remove());
+  const NS='http://www.w3.org/2000/svg', z=10; let prev=false;
+  for(const row of osmd.GraphicSheet.MeasureList){ const gm=row[0]; if(!gm) continue; const k=GN(gm), sk=skipped(k), hv=skipHov&&k>=skipHov.a&&k<=skipHov.b;
+    if(sk||hv){ const mb=mbox(gm), r=document.createElementNS(NS,'rect'); r.setAttribute('class','skipbox'+(hv&&!sk?' hov':''));
+      r.setAttribute('x',mb.x*z-3); r.setAttribute('y',mb.top*z); r.setAttribute('width',mb.w*z+3); r.setAttribute('height',(mb.bot-mb.top)*z); r.setAttribute('rx',6); svg.insertBefore(r,svg.firstChild);
+      if(sk&&!prev){ const t=document.createElementNS(NS,'text'); t.setAttribute('class','skiplab'); t.setAttribute('x',mb.x*z+4); t.setAttribute('y',mb.bot*z+22); t.textContent='springes over'; svg.appendChild(t); } }
+    prev=sk; } }catch(e){} }
 function sel(k){ return runs.some(r=>r.skip&&k>=r.a&&k<=r.b); }
 function skipped(k){ if(!sel(k)) return false; if(sel(k+1)) return true;
   const has=S.busy.has(k+1); return !has; } // keep last bar before an entry as lead-in
@@ -786,7 +798,7 @@ function markAcc(){ const NS='http://www.w3.org/2000/svg';
 function clearBarBoxes(forget){ document.querySelectorAll('#barPick,#barHover,rect.barbox').forEach(e=>e.remove()); if(forget){ try{ pickNum=null; }catch(e){} } }
 async function renderScore(){ clearBarBoxes(); try{ const fm=hasValves()?document.getElementById('fing').value:'off'; let x=fm!=='off'?addFingering(curXML,fm):curXML;
     x=x.replace(/\s(default-y|relative-y)="[^"]*"/g,''); // OMR positions can push dynamics far from the staff: let the renderer place them
-    await osmd.load(x); try{ const LW=document.documentElement.clientWidth||innerWidth; let NZ=1; try{ NZ=+(localStorage.getItem('na_nz')||1)||1; }catch(e){} osmd.zoom=(LW<=500?0.55:LW<=800?0.75:1)*NZ; const E=osmd.EngravingRules; const nar=LW<=700; E.PageLeftMargin=nar?1:3; E.PageRightMargin=nar?1:3; E.PageTopMargin=nar?1:4; E.PageBottomMargin=2; E.FingeringPosition=0; E.FingeringPositionFromXML=true; E.FingeringInsideStafflines=false; E.FingeringFontSize=1.05; osmd.EngravingRules.BetweenStaffLinesDistance=Math.max(osmd.EngravingRules.BetweenStaffLinesDistance,0);}catch(e){} osmd.FollowCursor=false; osmd.render(); setNumOff(); try{ if(pickNum!=null&&M(pickNum)) setTimeout(()=>boxAt('barPick',{num:pickNum},'barbox pick'),0); }catch(e){} markAcc(); pageMarks(); osmd.cursor.reset(); osmd.cursor.show(); }
+    await osmd.load(x); try{ const LW=document.documentElement.clientWidth||innerWidth; let NZ=1; try{ NZ=+(localStorage.getItem('na_nz')||1)||1; }catch(e){} osmd.zoom=(LW<=500?0.55:LW<=800?0.75:1)*NZ; const E=osmd.EngravingRules; const nar=LW<=700; E.PageLeftMargin=nar?1:3; E.PageRightMargin=nar?1:3; E.PageTopMargin=nar?1:4; E.PageBottomMargin=2; E.FingeringPosition=0; E.FingeringPositionFromXML=true; E.FingeringInsideStafflines=false; E.FingeringFontSize=1.05; osmd.EngravingRules.BetweenStaffLinesDistance=Math.max(osmd.EngravingRules.BetweenStaffLinesDistance,0);}catch(e){} osmd.FollowCursor=false; osmd.render(); setNumOff(); try{ if(pickNum!=null&&M(pickNum)) setTimeout(()=>boxAt('barPick',{num:pickNum},'barbox pick'),0); }catch(e){} markAcc(); markSkips(); pageMarks(); osmd.cursor.reset(); osmd.cursor.show(); }
   catch(err){ document.getElementById('score').textContent='Kunne ikke vise noderne (afspilning virker stadig).'; } }
 let osmdReadyRes; const osmdReady=new Promise(r=>osmdReadyRes=r);
 (async()=>{try{
