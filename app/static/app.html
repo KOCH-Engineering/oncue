@@ -666,6 +666,8 @@ function pageNav(){ const nav=document.getElementById('pagesNav'); if(!nav) retu
     b.onclick=()=>{ markPage(i); if(playing) play(p,true); else { from.value=p; pos.textContent='Fra takt '+p; try{ cursorTo(M(p).start); osmd.cursor.cursorElement.scrollIntoView({block:'center',behavior:'smooth'}); }catch(e){} } };
     nav.appendChild(b); }); markPage(pageOf(+from.value||S.first)); }
 function markPage(k){ const nav=document.getElementById('pagesNav'); if(!nav) return; [...nav.children].forEach((b,i)=>b.classList.toggle('cur',i===k)); }
+// a bar's own area in OSMD units: at the start of a line the clef, key and time signature are left out
+function mbox(gm){ const ps=gm.PositionAndShape, bi=gm.beginInstructionsWidth>1.5?gm.beginInstructionsWidth-0.6:0; return {x:ps.AbsolutePosition.x+bi, y:ps.AbsolutePosition.y, w:ps.Size.width-bi}; }
 function pageMarks(){ try{ const svg=document.querySelector('#score svg'); if(!svg) return; pageNav(); const NS='http://www.w3.org/2000/svg';
     (S.pages||[]).slice(1).forEach((p,i)=>{ const gm=osmd.GraphicSheet.MeasureList.map(r=>r[0]).find(g=>g&&g.MeasureNumber===p); if(!gm) return;
       const ps=gm.PositionAndShape, x=ps.AbsolutePosition.x*10, y=ps.AbsolutePosition.y*10;
@@ -791,8 +793,8 @@ function beatInScore(i,n,num){ // a row of beat boxes right above the bar being 
     if(!gm){ if(beatG){ beatG.remove(); beatG=null; } return; }
     const gnum=gm.MeasureNumber;
     if(!beatG||beatG.__num!==gnum||beatG.__n!==n){ if(beatG) beatG.remove();
-      const NS='http://www.w3.org/2000/svg', ps=gm.PositionAndShape, z=10;
-      const x0=ps.AbsolutePosition.x*z+4, w=ps.Size.width*z-8, y=(ps.AbsolutePosition.y-3.2)*z, h=0.9*z, gap=3, bw=(w-gap*(n-1))/n;
+      const NS='http://www.w3.org/2000/svg', mb=mbox(gm), z=10;
+      const x0=mb.x*z+4, w=mb.w*z-8, y=(mb.y-3.2)*z, h=0.9*z, gap=3, bw=(w-gap*(n-1))/n;
       beatG=document.createElementNS(NS,'g'); beatG.__num=gnum; beatG.__n=n;
       for(let k=0;k<n;k++){ const r=document.createElementNS(NS,'rect'); r.setAttribute('x',x0+k*(bw+gap)); r.setAttribute('y',y); r.setAttribute('width',bw); r.setAttribute('height',h); r.setAttribute('rx',3); r.setAttribute('fill','#e6e0d6'); beatG.appendChild(r); }
       svg.insertBefore(beatG,svg.firstChild); } // behind the notation, so fingerings and notes stay readable on top
@@ -861,7 +863,7 @@ function scoreMark(num,f){ // frame on the current bar in the score; inside a pa
   try{ const svg=document.querySelector('#score svg'); if(!svg||!osmd) return;
     if(!mark||mark.num!==num){ clearMark();
       const gm=osmd.GraphicSheet.MeasureList.map(row=>row[0]).find(g=>g&&g.MeasureNumber===num); if(!gm) return;
-      const z=10, ps=gm.PositionAndShape, x=ps.AbsolutePosition.x*z, y=(ps.AbsolutePosition.y-1.5)*z, w=ps.Size.width*z, h=7*z;
+      const z=10, mb=mbox(gm), x=mb.x*z, y=(mb.y-1.5)*z, w=mb.w*z, h=7*z;
       const NS='http://www.w3.org/2000/svg', g=document.createElementNS(NS,'g');
       const bg=document.createElementNS(NS,'rect'); bg.setAttribute('x',x); bg.setAttribute('y',y); bg.setAttribute('width',w); bg.setAttribute('height',h);
       bg.setAttribute('rx',6); bg.setAttribute('fill','none'); bg.setAttribute('stroke','#1f5fc4'); bg.setAttribute('stroke-width',2.5);
@@ -892,7 +894,7 @@ function barRect(num){ const svg=document.querySelector('#score svg'); if(!svg||
   const rc=svg.getBoundingClientRect(), vb=svg.viewBox.baseVal, sc=(vb&&vb.width?vb.width:rc.width)/rc.width, L=osmd.GraphicSheet.MeasureList;
   let gm=null; for(const row of L){ const g=row[0]; if(g&&g.MeasureNumber<=num&&(!gm||g.MeasureNumber>gm.MeasureNumber)) gm=g; } // a multi-bar rest is drawn at its first bar
   if(!gm) return null; const ps=gm.PositionAndShape, z=10;
-  return {left:rc.left+ps.AbsolutePosition.x*z/sc, top:rc.top+(ps.AbsolutePosition.y-3)*z/sc, width:ps.Size.width*z/sc, height:10*z/sc}; }
+  const mb=mbox(gm); return {left:rc.left+mb.x*z/sc, top:rc.top+(mb.y-3)*z/sc, width:mb.w*z/sc, height:10*z/sc}; }
 function placeUnder(f,num){ const r=barRect(num), hh=(document.querySelector('header')||{}).offsetHeight||0;
   if(!r||r.top<hh||r.top+r.height+70>innerHeight){ f.style.cssText=''; return; }  // CSS default: fixed at the bottom
   const x=Math.min(Math.max(r.left+r.width/2,110),innerWidth-110);
@@ -927,7 +929,7 @@ function barAt(cx,cy){ const svg=document.querySelector('#score svg'); if(!svg||
   const px=(cx-rc.left)*sc, py=(cy-rc.top)*sc, z=10;
   for(const row of osmd.GraphicSheet.MeasureList){ const gm=row[0]; if(!gm) continue; const ps=gm.PositionAndShape;
     const x=ps.AbsolutePosition.x*z, y=(ps.AbsolutePosition.y-3)*z, w=ps.Size.width*z, h=10*z;
-    if(px>=x&&px<=x+w&&py>=y&&py<=y+h) return {num:gm.MeasureNumber, left:rc.left+scrollX+x/sc, top:rc.top+scrollY+y/sc, width:w/sc, height:h/sc}; }
+    if(px>=x&&px<=x+w&&py>=y&&py<=y+h){ const mb=mbox(gm), fx=mb.x*z, fy=(mb.y-1.8)*z, fh=7.6*z; return {num:gm.MeasureNumber, left:rc.left+scrollX+fx/sc, top:rc.top+scrollY+fy/sc, width:mb.w*z/sc, height:fh/sc}; } }
   return null; }
 function boxAt(id,b,cls){ let e=document.getElementById(id); if(!b){ if(e){ e.hidden=true; e.classList.remove('fade'); } return; }
   if(!e){ e=document.createElement('div'); e.id=id; e.className=cls; document.body.appendChild(e); }
@@ -937,7 +939,12 @@ document.getElementById('score').addEventListener('mousemove',e=>{ if(Date.now()
 document.getElementById('score').addEventListener('mouseleave',()=>{ lastMouse=null; boxAt('barHover',null); });
 let touchT=0; document.getElementById('score').addEventListener('touchstart',()=>{ touchT=Date.now(); boxAt('barHover',null); },{passive:true});
 addEventListener('resize',()=>{ boxAt('barHover',null); boxAt('barPick',null); });
-let pickNum=null; // the bar the user picked: its green frame stays while playing from it
+let pickNum=null;
+// the green start frame follows its bar when the page moves (edit bar, header, timeline …)
+setInterval(()=>{ const e=document.getElementById('barPick'); if(!e||e.hidden||pickNum==null) return; const r=barRect(pickNum); if(!r) return;
+  const top=r.top+scrollY+1.2*(r.height/10), h=7.6*(r.height/10);
+  e.style.left=(r.left+scrollX)+'px'; e.style.top=top+'px'; e.style.width=r.width+'px'; e.style.height=h+'px'; },300);
+ // the bar the user picked: its green frame stays while playing from it
 function showStartBtn(n){ const f=document.getElementById('fstart'); if(n==null){ f.hidden=true; return; } f.innerHTML='<svg class="ico" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 3 20 12 6 21 6 3"/></svg><span>Spil fra takt '+n+'</span>'; f.hidden=false; }
 document.getElementById('fstart').onclick=()=>{ showStartBtn(null); boxAt('barPick',null); play(Math.max(S.first,+from.value)); };
 document.getElementById('score').addEventListener('click',e=>{ try{
@@ -1452,10 +1459,10 @@ function markBad(){ const svg=document.querySelector('#score svg'); if(!svg) ret
   const NS='http://www.w3.org/2000/svg', z=10;
   for(const row of osmd.GraphicSheet.MeasureList){ const gm=row[0]; if(!gm) continue; const k=gm.MeasureNumber; if(!a.len.has(k)&&!a.range.has(k)) continue; const ps=gm.PositionAndShape;
     const r=document.createElementNS(NS,'rect'); r.setAttribute('class','badbar');
-    r.setAttribute('x',ps.AbsolutePosition.x*z); r.setAttribute('y',(ps.AbsolutePosition.y-2.5)*z); r.setAttribute('width',ps.Size.width*z); r.setAttribute('height',9*z);
+    const mb=mbox(gm); r.setAttribute('x',mb.x*z); r.setAttribute('y',(mb.y-2.5)*z); r.setAttribute('width',mb.w*z); r.setAttribute('height',9*z);
     r.setAttribute('rx',6); r.setAttribute('fill','rgba(220,38,38,.16)'); r.setAttribute('stroke','rgba(220,38,38,.55)'); r.setAttribute('stroke-width',2);
     svg.insertBefore(r,svg.firstChild);
-    const w=document.createElementNS(NS,'text'); w.setAttribute('class','badbar'); w.setAttribute('x',ps.AbsolutePosition.x*z+ps.Size.width*z-16); w.setAttribute('y',(ps.AbsolutePosition.y-2.5)*z+16);
+    const w=document.createElementNS(NS,'text'); w.setAttribute('class','badbar'); w.setAttribute('x',(mb.x+mb.w)*z-16); w.setAttribute('y',(ps.AbsolutePosition.y-2.5)*z+16);
     w.setAttribute('font-size','15'); w.setAttribute('fill','#b91c1c'); w.setAttribute('font-weight','700'); w.textContent='!'; svg.appendChild(w); } }
 new MutationObserver(()=>{ if(typeof editMode!=='undefined'&&editMode) setTimeout(markBad,0); }).observe(document.getElementById('score'),{childList:true});
 // shared parts (from the orchestra library or given by the admin) can only be changed by the admin;
