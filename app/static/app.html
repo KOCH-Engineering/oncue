@@ -229,6 +229,11 @@ details.adm[open]>summary::before{transform:rotate(45deg)}
 .edsheet .edrow button,.edsheet .edrow select,.edsheet .edrow input{height:38px;padding:0 12px;border-radius:10px;font-size:15px}
 .edsheet .edrow input[type=number]{width:70px}
 body.ed-open #score{padding-bottom:60vh}
+/* ---- timeline: the whole song, your playing in blue, rests in grey, where you are; tap to jump */
+#tline{position:relative;height:18px;margin:4px 2px 0;cursor:pointer;touch-action:none}
+#tlSegs{position:absolute;left:0;right:0;top:5px;height:8px;display:flex;gap:1px;border-radius:4px;overflow:hidden}
+#tlSegs i{display:block;height:100%;background:#9db8e8}#tlSegs i.r{background:#d9d3c9}#tlSegs i.done{background:var(--acc)}#tlSegs i.r.done{background:#a8a196}
+#tlPos{position:absolute;top:1px;width:4px;height:16px;border-radius:2px;background:#1d1b18;transform:translateX(-2px);transition:left .25s;display:none}
 /* ---- new top: icons, chip, avatar, menus */
 .ico{display:block}
 header .bar button{display:inline-flex;align-items:center;justify-content:center;min-width:44px;height:44px;padding:0 10px}
@@ -304,6 +309,7 @@ header .bar button{display:inline-flex;align-items:center;justify-content:center
   </div>
   </div>
   <div id="ttlrow"><button id="prevSong" aria-label="Forrige sang"><svg class="ico" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button><select id="songQuick" aria-label="Sang"></select><button id="nextSong" aria-label="Næste sang"><svg class="ico" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></button><span id="pagesNav"></span><h1 id="ttl" hidden></h1><button id="btnMore" aria-label="Sangens menu" aria-haspopup="menu" aria-expanded="false"><svg class="ico" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg></button><button id="btnAdd" class="primary" aria-label="Tilføj sang" title="Tilføj sang"><svg class="ico" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button></div>
+  <div id="tline" aria-label="Sangen: blå = du spiller, grå = pause. Tryk for at springe" role="slider"><div id="tlSegs"></div><i id="tlPos"></i></div>
   <div id="pbar" hidden><div id="pfill"></div><span id="ptxt"></span></div>
 </header>
 <div id="moreMenu" class="popmenu" role="menu" aria-label="Sangens menu" hidden>
@@ -1732,6 +1738,23 @@ if('serviceWorker' in navigator && location.protocol==='https:') navigator.servi
   document.querySelectorAll('#stabs [data-t]').forEach(b=>b.onclick=()=>show(b.dataset.t));
   document.addEventListener('pointerdown',e=>{ if(H.classList.contains('folded')) return; if(T.contains(e.target)||G.contains(e.target)) return; G.click(); },true);
   document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&!H.classList.contains('folded')){ G.click(); e.stopImmediatePropagation(); } },true); }
+// ---- timeline under the song row
+{ const T=$('tline'), G=$('tlSegs'), P=$('tlPos'); let segs=[], tot=0, last=-1;
+  function build(){ G.innerHTML=''; segs=[]; tot=0; if(!S||!S.measures||!S.measures.length){ T.hidden=true; return; } T.hidden=false;
+    let cur=null; for(const m of S.measures){ const r=!S.busy.has(m.num); if(!cur||cur.r!==r){ cur={r,a:m.num,b:m.num,len:0,start:tot}; segs.push(cur); } cur.b=m.num; cur.len+=m.beats; tot+=m.beats; }
+    for(const g of segs){ const i=document.createElement('i'); i.style.flex=g.len+' 1 0'; if(g.r) i.className='r'; i.title=(g.r?'Pause':'Spil')+' · takt '+g.a+(g.b>g.a?'–'+g.b:''); g.el=i; G.appendChild(i); }
+    last=-1; tick(); }
+  function startOf(num){ const m=S.measures.find(x=>x.num===num); if(!m) return 0; let q=0; for(const x of S.measures){ if(x===m) break; q+=x.beats; } return q; }
+  function tick(){ if(!tot) return; const n=curM||(pausedAt??0)||0; if(n===last) return; last=n;
+    if(!n){ P.style.display='none'; segs.forEach(g=>g.el.classList.remove('done')); return; }
+    const q=startOf(n); P.style.display='block'; P.style.left=(100*q/tot)+'%'; segs.forEach(g=>g.el.classList.toggle('done',g.b<n)); }
+  setInterval(tick,250);
+  new MutationObserver(()=>setTimeout(build,0)).observe($('score'),{childList:true});
+  T.addEventListener('click',e=>{ if(!tot) return; const r=T.getBoundingClientRect(), q=(e.clientX-r.left)/r.width*tot; let acc=0, num=S.measures[0].num;
+    for(const m of S.measures){ if(acc+m.beats>q){ num=m.num; break; } acc+=m.beats; }
+    const g=segs.find(x=>num>=x.a&&num<=x.b); if(g&&g.r&&g.b<S.measures[S.measures.length-1].num) num=Math.max(g.a,g.b); // tapping a rest: start at its last bar, right before your entry
+    dlog('tidslinje → takt '+num);
+    if(playing) play(num,true); else { from.value=num; pausedAt=num; playIcon(false); pos.textContent='Takt '+num; cursorTo(S.measures.find(m=>m.num===num).start); last=-1; tick(); } }); }
 // ---- new top: tempo chip, stop only when it means something, ⋯ menu, ＋ sheet, avatar
 { const tv=document.getElementById('tv'), tvc=document.getElementById('tvc'); const sync=()=>tvc.textContent=tv.textContent; sync();
   new MutationObserver(sync).observe(tv,{childList:true,characterData:true,subtree:true});
