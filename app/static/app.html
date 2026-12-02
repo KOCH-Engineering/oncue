@@ -18,6 +18,7 @@ input[type=number]{width:64px}
 @media(max-width:700px){ #score{margin:6px 4px;padding:2px;border-radius:8px} }
 #pbar{position:relative;margin:5px 0 0;height:22px;border-radius:7px;background:#e3ecf9;overflow:hidden}
 #pbar[hidden]{display:block!important;visibility:hidden}
+body:not(.is-playing) #pbar[hidden]{display:none!important}
 #pfill{position:absolute;inset:0 auto 0 0;width:0;background:var(--acc)}
 #ptxt{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-weight:600;font-size:13px;color:#1d1d1f;white-space:nowrap}
 .libins{margin:8px 0;border:1px solid #e5e0d8;border-radius:10px;padding:6px 10px;background:#fff}
@@ -135,24 +136,45 @@ header.folded #settings{display:none!important}
  #tr{max-width:calc(100vw - 130px)}
  #tempo{width:110px} #from,#to{width:4.2em}
 }
+
+[hidden]{display:none!important}
+/* ---- new top: icons, chip, avatar, menus */
+.ico{display:block}
+header .bar button{display:inline-flex;align-items:center;justify-content:center;min-width:44px;height:44px;padding:0 10px}
+#play{width:58px!important;padding:0!important}
+#gear{border:0;background:none;margin-left:0}
+#tempoChip{margin-left:auto;height:36px!important;min-width:0!important;border-radius:18px;background:#f7f5f1;font-weight:600;font-size:15px;gap:3px;padding:0 12px!important}
+#tempoChip .q{font-family:serif;font-size:18px}
+.avatar{width:38px!important;min-width:38px!important;height:38px!important;border-radius:19px!important;padding:0!important;border:0!important;background:#e7effc!important;color:var(--acc)!important;font-weight:700;font-size:14px}
+#ttlrow button{display:inline-flex;align-items:center;justify-content:center}
+#prevSong,#nextSong{border:0!important;background:none!important;width:34px!important}
+#btnMore,#btnAdd{width:40px!important;height:38px!important;border-radius:10px}
+#btnAdd{background:var(--acc);border-color:var(--acc);color:#fff}
+.popmenu{position:fixed;z-index:30;width:min(300px,calc(100vw - 16px));background:#fff;border-radius:14px;box-shadow:0 12px 32px rgba(0,0,0,.22);padding:6px 0}
+.mhd{margin:6px 16px 4px;font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mitem{display:flex!important;align-items:center;gap:14px;width:100%;min-height:54px;border:0!important;background:none!important;padding:6px 16px!important;text-align:left;color:var(--fg,#1d1b18);border-radius:0!important;font-size:16px}
+.mitem:hover{background:#f3f0ea!important}.mitem .ico{color:var(--acc);flex:none}
+.mitem span{display:flex;flex-direction:column;line-height:1.25}.mitem small{font-size:12.5px;color:var(--muted)}
+#btnEdit.primary{background:#e7effc!important}
+#addSheet{position:fixed;inset:0;z-index:40}
+.sheetbg{position:absolute;inset:0;background:rgba(20,18,15,.32)}
+.sheet{position:absolute;left:50%;transform:translateX(-50%);bottom:0;width:min(520px,100vw);box-sizing:border-box;background:#fff;border-radius:20px 20px 0 0;padding:8px 6px calc(18px + env(safe-area-inset-bottom))}
+.sheet .mitem{min-height:64px}
+.grab{width:40px;height:5px;border-radius:3px;background:#cfc8bd;margin:2px auto 4px}
+.sheethd{display:flex;align-items:center;padding:0 10px 4px 16px}.sheethd h2{margin:0;font-size:20px}.sheethd button{margin-left:auto;border:0;background:none;width:44px;height:44px}
+@media(max-width:700px){ header .bar{gap:4px} body:not(.is-playing) #beats, body:not(.is-playing) #next{display:none} body.is-playing #gear, body.is-playing #btnProf, body.is-playing #tempoChip{display:none} #pos{width:auto!important;min-width:4em;font-weight:600} }
+@media(min-width:701px){ .sheet{bottom:auto;top:12vh;border-radius:18px} }
 </style></head><body>
 <header>
   <div class="bar">
-  <button id="play" class="primary">▶︎<span class="lbl"> Afspil</span></button>
-  <button id="stop">■︎<span class="lbl"> Stop</span></button>
-  <button id="next">⏭︎<span class="lbl"> Spring pause</span></button>
+  <button id="play" class="primary" aria-label="Afspil"><svg class="ico" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 3 20 12 6 21 6 3"/></svg></button>
+  <button id="stop" class="ctx" aria-label="Stop – tilbage til start" hidden><svg class="ico" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="5" width="14" height="14" rx="2"/></svg></button>
+  <button id="next" aria-label="Spring pause over"><svg class="ico" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" x2="19" y1="5" y2="19"/></svg></button>
   <span id="pos">Takt –</span>
   <span id="beats"></span>
-  <button id="gear" aria-expanded="false" title="Indstillinger">⚙️<span class="lbl"> Indstillinger</span></button>
-  </div>
-  <div id="navrow">
-  <button id="btnLib" title="Orkestrets lager"><span class="ic">📚</span><span class="tx">Lager</span></button>
-  <button id="btnImport" title="Importér noder"><span class="ic">📥</span><span class="tx">Importér</span></button>
-  <button id="btnGrb" title="Grebstabel"><span class="ic">🎺</span><span class="tx">Greb</span></button>
-  <button id="btnProf" title="Din profil"><span class="ic">👤</span><span class="tx">Profil</span></button>
-  <button id="btnEdit" title="Ret noder"><span class="ic">✏️</span><span class="tx">Ret</span></button>
-  <button id="btnInfo" title="Om sangen og andre stemmer"><span class="ic">ⓘ</span><span class="tx">Info</span></button>
-  <button id="btnLink" title="Del et link til sangen ved en bestemt takt med tempo og loop"><span class="ic">🔗</span><span class="tx">Del</span></button>
+  <button id="tempoChip" class="chip" title="Tempo – tryk for at ændre"><span class="q">♩</span><span id="tvc">120</span></button>
+  <button id="gear" aria-expanded="false" aria-label="Indstillinger" title="Indstillinger"><svg class="ico" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button>
+  <button id="btnProf" class="avatar" aria-label="Profil" title="Din profil"><svg class="ico" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/></svg></button>
   </div>
   <input type="file" id="file" multiple accept=".musicxml,.xml,application/vnd.recordare.musicxml+xml" style="display:none">
   <div id="settings" role="dialog" aria-label="Indstillinger">
@@ -189,9 +211,26 @@ header.folded #settings{display:none!important}
   <label style="display:none!important">Sang <select id="song"></select></label>
   </div>
   </div>
-  <div id="ttlrow"><button id="prevSong" title="Forrige sang">‹</button><select id="songQuick" aria-label="Sang"></select><button id="nextSong" title="Næste sang">›</button><span id="pagesNav"></span><h1 id="ttl" hidden></h1></div>
+  <div id="ttlrow"><button id="prevSong" aria-label="Forrige sang"><svg class="ico" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button><select id="songQuick" aria-label="Sang"></select><button id="nextSong" aria-label="Næste sang"><svg class="ico" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></button><span id="pagesNav"></span><h1 id="ttl" hidden></h1><button id="btnMore" aria-label="Sangens menu" aria-haspopup="menu" aria-expanded="false"><svg class="ico" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg></button><button id="btnAdd" class="primary" aria-label="Tilføj sang" title="Tilføj sang"><svg class="ico" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button></div>
   <div id="pbar" hidden><div id="pfill"></div><span id="ptxt"></span></div>
 </header>
+<div id="moreMenu" class="popmenu" role="menu" aria-label="Sangens menu" hidden>
+  <p class="mhd" id="moreTtl">Sangen</p>
+  <button id="btnEdit" role="menuitem" class="mitem"><svg class="ico" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.17 6.81a1 1 0 0 0-3.99-3.99L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z"/></svg><span><b>Ret noder</b><small>Ret takter, der er genkendt forkert</small></span></button>
+  <button id="btnLink" role="menuitem" class="mitem"><svg class="ico" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" x2="15.42" y1="13.51" y2="17.49"/><line x1="15.41" x2="8.59" y1="6.51" y2="10.49"/></svg><span><b>Del</b><small>Link, QR-kode, e-mail eller SMS</small></span></button>
+  <button id="btnInfo" role="menuitem" class="mitem"><svg class="ico" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 10 5-10 5L2 7z"/><path d="m2 17 10 5 10-5"/><path d="m2 12 10 5 10-5"/></svg><span><b>Andre stemmer og info</b><small>Se de andre stemmer i dine pauser · slet sangen</small></span></button>
+  <button id="btnGrb" role="menuitem" class="mitem"><svg class="ico" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 11V6a2 2 0 0 0-4 0"/><path d="M14 10V4a2 2 0 0 0-4 0v2"/><path d="M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg><span><b>Grebstabel</b><small>Ventilgreb og skalaer</small></span></button>
+</div>
+<div id="addSheet" hidden><div class="sheetbg"></div>
+  <div class="sheet" role="dialog" aria-label="Tilføj sang">
+  <div class="grab"></div>
+  <div class="sheethd"><h2>Tilføj sang</h2><button id="addClose" aria-label="Luk"><svg class="ico" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
+  <button id="btnLib" role="menuitem" class="mitem"><svg class="ico" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m16 6 4 14"/><path d="M12 6v14"/><path d="M8 8v12"/><path d="M4 4v16"/></svg><span><b>Fra orkestrets noder</b><small>Vælg blandt de sange, orkestret har lagt ind</small></span></button>
+  <button id="addCam" role="menuitem" class="mitem"><svg class="ico" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3"/></svg><span><b>Tag foto af noder</b><small>Kameraet – flere sider bliver til én sang</small></span></button>
+  <button id="addPdf" role="menuitem" class="mitem"><svg class="ico" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/></svg><span><b>PDF eller billeder</b><small>Fra Filer, Box, iCloud eller fotos</small></span></button>
+  <button id="addCode" role="menuitem" class="mitem"><svg class="ico" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/></svg><span><b>Jeg har en delingskode</b><small>Fra en i orkestret eller en gæst</small></span></button>
+  <button id="btnImport" role="menuitem" class="mitem"><svg class="ico" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg><span><b>Andre måder</b><small>Delingslink, orkestrets Box, træk og slip, MusicXML</small></span></button>
+  </div></div>
 <section id="imp" class="panel" hidden>
   <h2>📥 Importér noder</h2>
   <p class="small">Vælg siderne til ét nummer – fra kamera, fotos, PDF eller et delingslink. Flere sider sættes sammen i den rækkefølge, de står herunder. Genkendelsen tager typisk 1–3 minutter pr. side.</p>
@@ -624,7 +663,8 @@ function beatInScore(i,n,num){ // a row of beat boxes right above the bar being 
     [...beatG.children].forEach((r,k)=>{ r.setAttribute('fill',k===i?col:'#e6e0d6'); r.setAttribute('fill-opacity',k===i?0.55:0.6); }); }catch(e){} }
 function beatsOff(){ const b=document.getElementById('beats'); if(b) b.innerHTML=''; if(beatG){ beatG.remove(); beatG=null; } }
 function tick(t0,hi){ const o=ac.createOscillator(), g=ac.createGain(); o.frequency.value=hi?1600:1100; g.gain.setValueAtTime(0.3,t0); g.gain.exponentialRampToValueAtTime(0.001,t0+0.05); o.connect(g); g.connect(clickBus); o.start(t0); o.stop(t0+0.06); }
-function playIcon(on){ const b=document.getElementById('play'); if(b) b.innerHTML=on?'⏸︎<span class="lbl"> Pause</span>':'▶︎<span class="lbl"> '+(pausedAt?'Fortsæt':'Afspil')+'</span>'; }
+function playIcon(on){ const b=document.getElementById('play'); if(b){ b.innerHTML=on?'<svg class="ico" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>':'<svg class="ico" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 3 20 12 6 21 6 3"/></svg>'; b.setAttribute('aria-label',on?'Pause':(pausedAt?'Fortsæt':'Afspil')); }
+  const st=document.getElementById('stop'); if(st) st.hidden=!(on||pausedAt!=null); document.body.classList.toggle('is-playing',!!on); }
 let pausedAt=null;
 function stop(){ playing=false; timers.forEach(clearTimeout); timers=[]; if(master){master.disconnect(); if(clickBus) clickBus.disconnect(); mkMaster();} playIcon(false); beatsOff(); const fs=document.getElementById('fskip'); if(fs) fs.hidden=true; }
 let playGen=0; // each call to play() gets a number; an older call still waiting for sounds must not start too
@@ -989,6 +1029,10 @@ $('dlogBtn').onclick=async ev=>{ ev.preventDefault(); dlog('fejllog kopieret');
   if(ok) alert('Fejlloggen er kopieret – sæt den ind i chatten med Ctrl+V.\nDen er også gemt på serveren (Portainer → Containers → oncue → Logs).');
   else { const w=window.open('','_blank'); if(w){ w.document.title='OnCue fejllog'; w.document.body.innerHTML='<pre style="white-space:pre-wrap;font:12px monospace"></pre>'; w.document.body.firstChild.textContent=txt; } } };
 // ---- user profiles on the server
+function setAvatar(u){ const b=document.getElementById('btnProf'); if(!b) return; let ini='';
+  if(u){ ini=((u.first||u.name||'').trim()[0]||'')+((u.last||'').trim()[0]||''); try{ localStorage.setItem('oncue_ini',ini.toUpperCase()); }catch(e){} }
+  else if(u===null){ try{ localStorage.removeItem('oncue_ini'); }catch(e){} } else { try{ ini=localStorage.getItem('oncue_ini')||''; }catch(e){} }
+  if(ini){ b.textContent=ini.toUpperCase(); } else b.innerHTML='<svg class="ico" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/></svg>'; }
 const UC={ get(){ try{ return localStorage.getItem('oncue_user')||''; }catch(e){ return ''; } }, set(c){ try{ c?localStorage.setItem('oncue_user',c):localStorage.removeItem('oncue_user'); }catch(e){} } };
 for(const [i,v] of [['pnInstr','pnVoice'],['pmInstr','pmVoice'],['auInstr','auVoice']]){ fillSel($(i),INSTR.map(x=>x[0]),'Trompet'); fillSel($(v),VOICES.map(x=>x||'—'),'1.'); }
 async function api(path,opt={}){ const r=await fetch('api/'+path,{...opt,headers:{'Content-Type':'application/json',...(opt.headers||{})}});
@@ -1006,7 +1050,7 @@ async function userSync(silent){ if(!UC.get()) return; const st=$('pmSt');
     if(n){ await refreshLib(curId); pos.textContent=n+' ny'+(n>1?'e':'')+' sang'+(n>1?'e':'')+' fra din profil'; }
     if(!silent) st.textContent=n?'✅ '+n+' ny/opdateret':'✅ Du har alle dine sange'; }
   catch(e){ if(!silent) st.textContent='⚠️ '+e.message; if(/Ukendt brugerkode/.test(e.message)){ UC.set(''); drawMe(null); } } }
-function drawMe(u){ $('profNew').hidden=!!u; $('profMe').hidden=!u; try{ localStorage.setItem('oncue_isadm',u&&u.admin?'1':'0'); }catch(e){} if(u&&u.admin){ ADM.set(); $('pmAdm').hidden=false; } else if($('pmAdm')) $('pmAdm').hidden=true; if(!u) return;
+function drawMe(u){ setAvatar(u); $('profNew').hidden=!!u; $('profMe').hidden=!u; try{ localStorage.setItem('oncue_isadm',u&&u.admin?'1':'0'); }catch(e){} if(u&&u.admin){ ADM.set(); $('pmAdm').hidden=false; } else if($('pmAdm')) $('pmAdm').hidden=true; if(!u) return;
   $('pmCode').textContent=u.shown||u.code; $('pmFirst').value=u.first||u.name||''; $('pmLast').value=u.last||''; $('pmEmail').value=u.email||''; $('pmInstr').value=u.instr||'Trompet'; $('pmVoice').value=u.voice||'—'; $('pmPhone').value=u.phone||'';
   $('pmSongs').innerHTML=''; if(!u.songs.length) $('pmSongs').textContent='(ingen endnu)';
   for(const x of u.songs){ const d=document.createElement('div'); d.textContent='• '+songLabel(x)+(x.src?' ('+x.src+')':''); $('pmSongs').appendChild(d); } }
@@ -1037,6 +1081,7 @@ $('pmUp').onclick=async()=>{ const own=LIB.filter(s=>!isShared(s)&&!s.usong); co
   st.textContent='Gemmer '+own.length+' sang'+(own.length>1?'e':'')+'…'; for(const s of own) await backupToProfile(s);
   try{ drawMe(await meApi('me')); }catch(e){} st.textContent='✅ '+own.length+' sang'+(own.length>1?'e':'')+' gemt i din profil'; };
 $('pmOut').onclick=()=>{ UC.set(''); drawMe(null); };
+setAvatar(undefined);
 { const m=location.hash.match(/^#login=([^&]+)/); if(m){ UC.set(decodeURIComponent(m[1]).toUpperCase()); history.replaceState(null,'',location.pathname);
     setTimeout(async()=>{ try{ const u=await meApi('me'); profileToDevice(u); $('prof').hidden=false; drawMe(u); $('pmSt').textContent='✅ Du er logget ind som '+(u.name||u.code)+' på denne enhed'; userSync(true); }
       catch(e){ UC.set(''); alert('QR-koden passer ikke til en profil: '+e.message); } },800); } }
@@ -1493,6 +1538,26 @@ if('serviceWorker' in navigator && location.protocol==='https:') navigator.servi
   document.querySelectorAll('#stabs [data-t]').forEach(b=>b.onclick=()=>show(b.dataset.t));
   document.addEventListener('pointerdown',e=>{ if(H.classList.contains('folded')) return; if(T.contains(e.target)||G.contains(e.target)) return; G.click(); },true);
   document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&!H.classList.contains('folded')){ G.click(); e.stopImmediatePropagation(); } },true); }
+// ---- new top: tempo chip, stop only when it means something, ⋯ menu, ＋ sheet, avatar
+{ const tv=document.getElementById('tv'), tvc=document.getElementById('tvc'); const sync=()=>tvc.textContent=tv.textContent; sync();
+  new MutationObserver(sync).observe(tv,{childList:true,characterData:true,subtree:true});
+  document.getElementById('tempoChip').onclick=e=>{ e.stopPropagation(); const H=document.querySelector('header'); if(H.classList.contains('folded')) $('gear').click(); const b=document.querySelector('#stabs [data-t="ov"]'); if(b) b.click(); };
+  const M=$('moreMenu'), A=$('addSheet'), B=$('btnMore');
+  const closeAll=()=>{ M.hidden=true; B.setAttribute('aria-expanded','false'); A.hidden=true; };
+  B.onclick=e=>{ e.stopPropagation(); if(!M.hidden){ closeAll(); return; } closeAll(); const r=B.getBoundingClientRect();
+    const cur=LIB.find(x=>x.id===curId); $('moreTtl').textContent=cur?cur.title:'Demo-sang';
+    M.style.top=Math.round(r.bottom+6)+'px'; M.style.right=Math.max(8,Math.round(innerWidth-r.right))+'px'; M.hidden=false; B.setAttribute('aria-expanded','true'); };
+  $('btnAdd').onclick=e=>{ e.stopPropagation(); closeAll(); A.hidden=false; };
+  $('addClose').onclick=closeAll; A.querySelector('.sheetbg').onclick=closeAll;
+  // a choice closes the menu first; the button's own handler then opens its page
+  M.addEventListener('click',e=>{ if(e.target.closest('.mitem')) closeAll(); });
+  A.addEventListener('click',e=>{ if(e.target.closest('.mitem')) closeAll(); });
+  document.addEventListener('pointerdown',e=>{ if(!M.hidden&&!M.contains(e.target)&&!B.contains(e.target)) closeAll(); },true);
+  document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&(!M.hidden||!A.hidden)){ closeAll(); e.stopImmediatePropagation(); } },true);
+  const openImp=()=>{ const P=$('imp'); if(P.hidden) $('btnImport').click(); };
+  $('addCam').onclick=()=>{ openImp(); $('impCam').click(); };
+  $('addPdf').onclick=()=>{ openImp(); $('impFiles').click(); };
+  $('addCode').onclick=()=>{ openImp(); setTimeout(()=>{ $('shareGet').scrollIntoView({block:'center'}); $('shareGet').focus(); },250); }; }
 // a page (Import, Profil, Greb …) that opens folds the settings away and is scrolled into view below the header
 { const H=document.querySelector('header'), G=document.getElementById('gear');
   document.getElementById('setClose').onclick=()=>{ if(!H.classList.contains('folded')) G.click(); };
