@@ -158,6 +158,8 @@ body.on-page .pghd{position:sticky;top:0;z-index:6;background:#fff;padding-top:6
 .addpg{position:relative;display:inline-flex;align-items:center;height:40px;padding:0 12px;border-radius:10px;border:1px solid #cfd8ea;background:#f3f7ff;color:var(--acc);font-weight:600;font-size:15px;margin:4px 6px 4px 0;cursor:pointer}
 .addpg input{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer}
 .linkbtn{border:0!important;background:none!important;color:var(--muted)!important;text-decoration:underline;font-size:14px}
+#impGo:disabled{background:#cfc9bf!important;border-color:#cfc9bf!important;color:#fff!important;cursor:default;opacity:1}
+#imp.busy #impMoreRow,#imp.busy .impmore,#imp.busy .thumbs button{display:none!important}
 #impGo{width:100%;height:52px;font-size:18px;font-weight:650;border-radius:12px}
 #toast{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translate(-50%,20px);background:#1d1b18;color:#fff;padding:12px 18px;border-radius:12px;font-size:15px;box-shadow:0 8px 24px rgba(0,0,0,.25);opacity:0;pointer-events:none;transition:all .25s;z-index:60;max-width:calc(100vw - 32px)}
 #toast.on{opacity:1;transform:translate(-50%,0)}
@@ -263,6 +265,17 @@ body.ed-open #score{padding-bottom:60vh}
 .ssi:hover{background:#f3f0ea}.ssi span{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.25}.ssi small{color:var(--muted);font-size:12.5px}
 .ssi.on{background:#e7effc}.ssi.on b{color:var(--acc)}.ssi .ck{color:var(--acc);flex:none}
 #songBtn select{display:none}
+/* compact edit sheet */
+.edsheet{padding:4px 12px calc(12px + env(safe-area-inset-bottom))}
+.edhd{align-items:center}.edhd b{font-size:16px}#edWhy{font-size:13px;margin:2px 0 0}
+#edNav{display:flex;align-items:center;gap:2px;flex:none}#edNav .ib{width:34px;height:34px;font-size:20px;color:var(--fg,#1d1b18)!important}#edNav .small{min-width:44px;text-align:center}
+.orignote{font-size:11.5px!important;margin:2px 0 3px!important}
+.edsheet .edrow{padding:7px 0;gap:5px}.edsheet .edrow>span:first-child{font-size:11px}
+.edsheet .edrow button,.edsheet .edrow select,.edsheet .edrow input{height:34px;padding:0 10px;font-size:14px;border-radius:9px}
+.bcl{height:24px}.bcl i{font-size:10.5px}.bcv{row-gap:1px}.bcn{font-size:11px}.bcs{font-size:11.5px}
+.edmore{border-top:1px solid #f0ebe3;padding-top:2px}.edmore>summary{cursor:pointer;list-style:none;padding:9px 0;font-size:13px;font-weight:600;color:var(--acc)}
+.edmore>summary::-webkit-details-marker{display:none}.edmore>summary::after{content:' ▾'}.edmore[open]>summary::after{content:' ▴'}
+body.ed-open #edHint{display:none!important}
 /* ---- new top: icons, chip, avatar, menus */
 .ico{display:block}
 header .bar button{display:inline-flex;align-items:center;justify-content:center;min-width:44px;height:44px;padding:0 10px}
@@ -532,7 +545,7 @@ header .bar button{display:inline-flex;align-items:center;justify-content:center
   </details>
 </section>
 <div id="edHint" class="hint edbar" hidden><div class="edrow1"><b>✏️ Ret noder</b><span class="small">Tryk på en takt for at rette den</span><button id="edDone" class="primary">Færdig</button></div><div id="edSus"></div></div>
-<section id="ed" class="edsheet" hidden><div class="grab"></div><div class="edhd"><div><b id="edTitle"></b><p id="edWhy" class="small" hidden></p></div><button id="edClose" class="ib" aria-label="Luk"><svg class="ico" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div><div id="edOrig"></div><div id="edBody"></div></section>
+<section id="ed" class="edsheet" hidden><div class="grab"></div><div class="edhd"><div><b id="edTitle"></b><p id="edWhy" class="small" hidden></p></div><span id="edNav"></span><button id="edClose" class="ib" aria-label="Luk"><svg class="ico" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div><div id="edOrig"></div><div id="edBody"></div></section>
 <div id="pauses"></div>
 <div id="welcomeNew" class="welcome" hidden style="margin:10px 12px">
   <b>👋 Velkommen til OnCue!</b> Du har fået <b id="wnSong"></b>. Tryk <b>▶ Spil fra takt</b> nederst for at spille med – OnCue viser noderne, tæller pauserne og spiller din stemme.<br>
@@ -1434,7 +1447,7 @@ $('impGo').onclick=async()=>{
   try{ const v=$('code').value.trim(); if(v&&!/^user:/i.test(v)) localStorage.setItem('na_code',v); }catch(e){}
   const fd=new FormData(); files.forEach(f=>fd.append('files',f,f.name)); fd.append('sel',JSON.stringify(use.map(p=>p.thumbs?p.sel.join(','):'')));
   fd.append('title',$('impTitle').value); fd.append('part',(vVal($('impVoice'))?vVal($('impVoice'))+' ':'')+$('impInstr').value); fd.append('tempo',$('impTempo').value);
-  $('impGo').disabled=true; setStatus('Sender '+files.length+' fil(er)…');
+  $('impGo').disabled=true; $('impGo').dataset.t=$('impGo').textContent; $('impGo').textContent='Scanner…'; $('imp').classList.add('busy'); setStatus('Sender '+files.length+' fil(er)…');
   try{
     const r=await fetch('api/convert',{method:'POST',body:fd,headers:{'X-Access-Code':$('code').value.trim()}});
     if(!r.ok) throw new Error((await r.json().catch(()=>({detail:r.statusText}))).detail);
@@ -1462,7 +1475,7 @@ $('impGo').onclick=async()=>{
         $('imp').hidden=true; setEdit(true); break; }
     }
   }catch(e){ setStatus('⚠️ '+e.message,true); }
-  $('impGo').disabled=false; };
+  $('impGo').disabled=false; $('impGo').textContent=$('impGo').dataset.t||'Scan'; $('imp').classList.remove('busy'); };
 
 // ================= editor: tap a bar to fix what OMR misread =================
 let editMode=false;
@@ -1578,7 +1591,7 @@ function openEditor(num){
     const a=[...m2.children].filter(c=>c.tagName==='attributes'); if(nx) a.forEach(x=>{ if(!nx.querySelector('time')||!x.querySelector('time')) nx.prepend(x); });
     m2.remove(); commit(d2,'Takt '+num+' slettet'); };
   showOriginal(num);
-  box.prepend(row('Det står i takten',barContent(num)));
+  box.prepend(row('I takten',barContent(num)));
   if(restVoice(m)!=null) row('Ekstra pause','<button id="edXr">Fjern den ekstra pause</button>').querySelector('#edXr').onclick=()=>{
     const d2=xdoc(), m2=xm(d2,num), i=restVoice(m2); if(i==null) return; let v=0, kill=[], lastB=null;
     for(const c of [...m2.children]){ if(c.tagName==='backup'){ if(v===i&&i>0) kill.push(c); v++; lastB=c; continue; } if(v===i&&c.tagName==='note') kill.push(c); if(v===i&&i===0&&c.tagName==='backup') kill.push(c); }
@@ -1591,6 +1604,15 @@ function openEditor(num){
   if(sm&&sm.xrest) why.push('Der ligger en ekstra pause oven i noderne – den er nok læst forkert.');
   if(a.range.has(num)) why.push('En tone ligger uden for, hvad instrumentet kan spille – nok læst forkert.');
   $('edWhy').textContent=why.join(' '); $('edWhy').hidden=!why.length;
+  { const more=document.createElement('details'); more.className='edmore'; try{ more.open=localStorage.getItem('na_edmore')==='1'; }catch(e){}
+    more.innerHTML='<summary>Takt: taktart, optakt, indsæt eller slet</summary>'; more.addEventListener('toggle',()=>{ try{ localStorage.setItem('na_edmore',more.open?'1':'0'); }catch(e){} });
+    for(const r of [...box.querySelectorAll(':scope > .edrow')]){ const l=r.firstElementChild&&r.firstElementChild.textContent; if(l==='Taktart'||l==='Optakt'||l==='Takten') more.appendChild(r); }
+    if(more.children.length>1) box.appendChild(more); }
+  { const a2=analyse(), bad=[...new Set([...a2.len,...a2.range])].sort((x,y)=>x-y), i=bad.indexOf(num), nav=$('edNav'); nav.innerHTML='';
+    if(bad.length){ const mk=(t,l,to)=>{ const b=document.createElement('button'); b.className='ib'; b.textContent=t; b.setAttribute('aria-label',l); b.onclick=()=>{ const m2=S.measures.find(x=>x.num===to); if(m2) cursorTo(m2.start); openEditor(to); }; return b; };
+      const prev=bad.filter(x=>x<num).pop()??bad[bad.length-1], next=bad.find(x=>x>num)??bad[0];
+      const lab=document.createElement('span'); lab.className='small'; lab.textContent=(i>=0?(i+1)+'/':'')+bad.length+' røde';
+      nav.append(mk('‹','Forrige røde takt',prev),lab,mk('›','Næste røde takt',next)); } }
   $('ed').hidden=false; document.body.classList.add('ed-open');
   requestAnimationFrame(()=>{ const r=barRect(num), hh=(document.querySelector('header')||{}).offsetHeight||0; if(r){ const eh=$('edHint').hidden?0:$('edHint').offsetHeight; const want=hh+eh+24; scrollBy({top:r.top-want,behavior:'smooth'}); } }); }
 // ---- what is really in the bar, voice by voice, drawn to scale – also things the score doesn't draw
@@ -1622,7 +1644,7 @@ function showOriginal(num){ const box=$('edOrig'); box.innerHTML=''; const cur=L
   const pg=cur.scan[src[0]]; if(!pg||!pg.img) return; const st=pg.staffs[src[1]];
   const same=[...d.querySelectorAll('part > measure')].filter(x=>x.getAttribute('oncue-src')===src.join(',')), k=same.indexOf(m), n=same.length;
   const cv=document.createElement('canvas'); cv.className='origcv'; const cap=document.createElement('p'); cap.className='small orignote';
-  cap.textContent='Originalen fra arket – linje '+(src[1]+1)+', side '+(src[0]+1)+(n>1?' · takten er ca. nr. '+(k+1)+' af '+n+' på linjen':'');
+  cap.textContent='Original · side '+(src[0]+1)+', linje '+(src[1]+1);
   box.append(cap,cv);
   const im=new Image(); im.onload=()=>{ const W=im.naturalWidth, H=im.naturalHeight; let sx=0, sy=0, sw=W, sh=H*0.3;
     if(st){ const [cx,cy,w,h]=st; sx=Math.max(0,(cx-w/2)*W-12); sw=Math.min(W-sx,w*W+24); sy=Math.max(0,(cy-h*1.7)*H); sh=Math.min(H-sy,h*3.4*H); }
@@ -1645,7 +1667,7 @@ function noteEditor(row,num){
   const chips=r.querySelector('#edNotes');
   ns.forEach((n,i)=>{ const b=document.createElement('button'); b.textContent=noteName(n.querySelector('pitch')); if(i===edSel) b.className='primary';
     b.onclick=()=>{ edSel=i; openEditor(num); }; chips.appendChild(b); });
-  const r2=row('Valgt node','<button id="edUp" title="Et trin op på nodesystemet">▲ op</button><button id="edDn" title="Et trin ned på nodesystemet">▼ ned</button><button id="edSh">♯</button><button id="edFl">♭</button><button id="edNa">♮</button><button id="edKey" title="Som fortegnet foreskriver">Som fortegnet</button>');
+  const r2=row('Valgt node','<button id="edUp" title="Et trin op på nodesystemet" aria-label="Op">▲</button><button id="edDn" title="Et trin ned på nodesystemet" aria-label="Ned">▼</button><button id="edSh">♯</button><button id="edFl">♭</button><button id="edNa">♮</button><button id="edKey" title="Som fortegnet foreskriver">Som fortegnet</button>');
   const change=(fn,msg)=>{ const d2=xdoc(), m2=xm(d2,num), n2=[...m2.querySelectorAll('note')].filter(n=>n.querySelector('pitch'))[edSel]; if(!n2) return;
     const targets=[n2]; let cur=n2; // also move notes tied to it
     while(cur.querySelector('tie[type=start]')){ let nx=cur.nextElementSibling, mm=cur.closest('measure'); while(true){ while(nx&&nx.tagName!=='note') nx=nx.nextElementSibling; if(nx) break; mm=mm.nextElementSibling; if(!mm) break; nx=mm.firstElementChild; }
