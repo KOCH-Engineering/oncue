@@ -224,6 +224,16 @@ details.adm[open]>summary::before{transform:rotate(45deg)}
 .edsheet{position:fixed;left:50%;transform:translateX(-50%);bottom:0;width:min(640px,100vw);max-height:58vh;overflow-y:auto;overscroll-behavior:contain;background:#fff;border-radius:18px 18px 0 0;box-shadow:0 -8px 30px rgba(0,0,0,.18);z-index:35;padding:6px 16px calc(16px + env(safe-area-inset-bottom));box-sizing:border-box}
 .edhd{display:flex;align-items:flex-start;gap:8px;position:sticky;top:-6px;background:#fff;padding:4px 0 6px;z-index:1}.edhd>div{flex:1}.edhd b{font-size:18px}
 #edOrig{margin:2px 0 4px}.origcv{width:100%;height:auto;border-radius:8px;border:1px solid #e8e2d8;display:block}.orignote{margin:4px 0 6px;color:var(--muted)}
+.bc{flex-basis:100%;display:flex;flex-direction:column;gap:6px}
+.bcv{display:grid;grid-template-columns:1fr auto;grid-template-rows:auto auto;column-gap:8px;align-items:center}
+.bcn{grid-column:1/3;font-size:12px;color:var(--muted)}
+.bcl{position:relative;height:30px;background:repeating-linear-gradient(90deg,#f3f0ea 0 24.6%,#e8e2d8 24.6% 25%);border-radius:6px;overflow:hidden}
+.bcl i{position:absolute;top:2px;bottom:2px;box-sizing:border-box;border-radius:5px;font-style:normal;font-size:11.5px;font-weight:600;display:flex;align-items:center;justify-content:center;overflow:hidden;white-space:nowrap;border:1px solid #fff}
+.bcl i.note{background:#9db8e8;color:#123}.bcl i.rest{background:#d9d3c9;color:#444}.bcl i.hid{background:transparent;border:1.5px dashed #b3261e;color:#b3261e}
+.bcl i.gap{background:transparent;border:1.5px dashed #999;color:#777}
+.bcl i.miss{background:repeating-linear-gradient(45deg,#fde2e2 0 6px,#f8c9c9 6px 12px);color:#b3261e;border:1.5px dashed #e08a8a}
+.bcend{position:absolute;top:0;bottom:0;width:2px;background:#b3261e}
+.bcs{font-size:12.5px;color:var(--muted);white-space:nowrap}.bcs.bad{color:#b3261e;font-weight:700}
 #edWhy{margin:4px 0 0;color:#b3261e;font-weight:600}
 .edsheet .edrow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0;padding:10px 0;border-top:1px solid #f0ebe3}
 .edsheet .edrow>span:first-child{flex-basis:100%;min-width:0;font-size:12.5px;font-weight:600;text-transform:uppercase;letter-spacing:.4px;color:var(--muted)}
@@ -677,9 +687,12 @@ function pageNav(){ const nav=document.getElementById('pagesNav'); if(!nav) retu
     nav.appendChild(b); }); markPage(pageOf(+from.value||S.first)); }
 function markPage(k){ const nav=document.getElementById('pagesNav'); if(!nav) return; [...nav.children].forEach((b,i)=>b.classList.toggle('cur',i===k)); }
 // a bar's own area in OSMD units: at the start of a line the clef, key and time signature are left out
+let NUMOFF=0; // file bar number = OSMD's MeasureNumber + NUMOFF
+function setNumOff(){ try{ const g=osmd.GraphicSheet.MeasureList.find(r=>r[0])[0]; NUMOFF=(S&&S.measures&&S.measures.length&&g)?S.measures[0].num-g.MeasureNumber:0; }catch(e){ NUMOFF=0; } }
+function GN(g){ return g.MeasureNumber+NUMOFF; }
 function mbox(gm){ const ps=gm.PositionAndShape, bi=gm.beginInstructionsWidth>1.5?gm.beginInstructionsWidth-0.6:0; return {x:ps.AbsolutePosition.x+bi, y:ps.AbsolutePosition.y, w:ps.Size.width-bi}; }
 function pageMarks(){ try{ const svg=document.querySelector('#score svg'); if(!svg) return; pageNav(); const NS='http://www.w3.org/2000/svg';
-    (S.pages||[]).slice(1).forEach((p,i)=>{ const gm=osmd.GraphicSheet.MeasureList.map(r=>r[0]).find(g=>g&&g.MeasureNumber===p); if(!gm) return;
+    (S.pages||[]).slice(1).forEach((p,i)=>{ const gm=osmd.GraphicSheet.MeasureList.map(r=>r[0]).find(g=>g&&GN(g)===p); if(!gm) return;
       const ps=gm.PositionAndShape, x=ps.AbsolutePosition.x*10, y=ps.AbsolutePosition.y*10;
       const ln=document.createElementNS(NS,'rect'); ln.setAttribute('x',x-3); ln.setAttribute('y',y-22); ln.setAttribute('width',4); ln.setAttribute('height',68); ln.setAttribute('fill','#1f5fc4');
       const tb=document.createElementNS(NS,'rect'), tx=document.createElementNS(NS,'text'); tx.textContent='Side '+(i+2);
@@ -703,7 +716,7 @@ function markAcc(){ const NS='http://www.w3.org/2000/svg';
 function clearBarBoxes(){ for(const id of ['barPick','barHover']){ const e=document.getElementById(id); if(e){ e.hidden=true; e.classList.remove('fade'); } } try{ pickNum=null; }catch(e){} }
 async function renderScore(){ clearBarBoxes(); try{ const fm=hasValves()?document.getElementById('fing').value:'off'; let x=fm!=='off'?addFingering(curXML,fm):curXML;
     x=x.replace(/\s(default-y|relative-y)="[^"]*"/g,''); // OMR positions can push dynamics far from the staff: let the renderer place them
-    await osmd.load(x); try{ osmd.zoom=innerWidth<=500?0.55:innerWidth<=800?0.75:1; const E=osmd.EngravingRules; const nar=innerWidth<=700; E.PageLeftMargin=nar?1:3; E.PageRightMargin=nar?1:3; E.PageTopMargin=nar?1:4; E.PageBottomMargin=2; E.FingeringPosition=0; E.FingeringPositionFromXML=true; E.FingeringInsideStafflines=false; E.FingeringFontSize=1.05; osmd.EngravingRules.BetweenStaffLinesDistance=Math.max(osmd.EngravingRules.BetweenStaffLinesDistance,0);}catch(e){} osmd.render(); markAcc(); pageMarks(); osmd.cursor.reset(); osmd.cursor.show(); }
+    await osmd.load(x); try{ osmd.zoom=innerWidth<=500?0.55:innerWidth<=800?0.75:1; const E=osmd.EngravingRules; const nar=innerWidth<=700; E.PageLeftMargin=nar?1:3; E.PageRightMargin=nar?1:3; E.PageTopMargin=nar?1:4; E.PageBottomMargin=2; E.FingeringPosition=0; E.FingeringPositionFromXML=true; E.FingeringInsideStafflines=false; E.FingeringFontSize=1.05; osmd.EngravingRules.BetweenStaffLinesDistance=Math.max(osmd.EngravingRules.BetweenStaffLinesDistance,0);}catch(e){} osmd.render(); setNumOff(); markAcc(); pageMarks(); osmd.cursor.reset(); osmd.cursor.show(); }
   catch(err){ document.getElementById('score').textContent='Kunne ikke vise noderne (afspilning virker stadig).'; } }
 let osmdReadyRes; const osmdReady=new Promise(r=>osmdReadyRes=r);
 (async()=>{try{
@@ -717,7 +730,7 @@ function cursorTo(q){ // q in quarters
     // (multi-bar rests, time changes), which put the cursor several bars off in long pieces
     let m=null; for(const x of S.measures){ if(x.start<=q+1e-6) m=x; else break; } if(!m) return;
     const rel=(q-m.start)/4, num=m.num;
-    const key=it=>{ const cm=it.CurrentMeasure; return cm?[cm.MeasureNumber, it.currentTimeStamp.RealValue-cm.AbsoluteTimestamp.RealValue]:[1e9,0]; };
+    const key=it=>{ const cm=it.CurrentMeasure; return cm?[cm.MeasureNumber+NUMOFF, it.currentTimeStamp.RealValue-cm.AbsoluteTimestamp.RealValue]:[1e9,0]; };
     const before=it=>{ const [n,r]=key(it); return n<num||(n===num&&r<=rel+1e-6); };
     if(!before(c.iterator)) c.reset();
     while(!c.iterator.EndReached){ const it=c.iterator.clone(); it.moveToNext(); if(it.EndReached||!before(it)) break; c.next(); }
@@ -798,10 +811,10 @@ function beatInScore(i,n,num){ // a row of beat boxes right above the bar being 
     const col=i===0?'#f2b705':'#444';
     if(mark){ const r=mark.g.lastChild; r.setAttribute('stroke-width',i===0?6:4.5); r.setAttribute('stroke',col); clearTimeout(r.__t); r.__t=setTimeout(()=>{ r.setAttribute('stroke-width',2.5); r.setAttribute('stroke','#1f5fc4'); },120); }
     const GL=osmd.GraphicSheet.MeasureList.map(row=>row[0]);
-    let gm=GL.find(g=>g&&g.MeasureNumber===num);
-    if(!gm){ const r=runAt(num); if(r) gm=GL.find(g=>g&&g.MeasureNumber===r.a); } // bars inside a multirest share its graphic
+    let gm=GL.find(g=>g&&GN(g)===num);
+    if(!gm){ const r=runAt(num); if(r) gm=GL.find(g=>g&&GN(g)===r.a); } // bars inside a multirest share its graphic
     if(!gm){ if(beatG){ beatG.remove(); beatG=null; } return; }
-    const gnum=gm.MeasureNumber;
+    const gnum=GN(gm);
     if(!beatG||beatG.__num!==gnum||beatG.__n!==n){ if(beatG) beatG.remove();
       const NS='http://www.w3.org/2000/svg', mb=mbox(gm), z=10;
       const x0=mb.x*z+4, w=mb.w*z-8, y=(mb.y-3.2)*z, h=0.9*z, gap=3, bw=(w-gap*(n-1))/n;
@@ -872,7 +885,7 @@ let mark=null;
 function scoreMark(num,f){ // frame on the current bar in the score; inside a pause it fills up
   try{ const svg=document.querySelector('#score svg'); if(!svg||!osmd) return;
     if(!mark||mark.num!==num){ clearMark();
-      const gm=osmd.GraphicSheet.MeasureList.map(row=>row[0]).find(g=>g&&g.MeasureNumber===num); if(!gm) return;
+      const gm=osmd.GraphicSheet.MeasureList.map(row=>row[0]).find(g=>g&&GN(g)===num); if(!gm) return;
       const z=10, mb=mbox(gm), x=mb.x*z, y=(mb.y-1.5)*z, w=mb.w*z, h=7*z;
       const NS='http://www.w3.org/2000/svg', g=document.createElementNS(NS,'g');
       const bg=document.createElementNS(NS,'rect'); bg.setAttribute('x',x); bg.setAttribute('y',y); bg.setAttribute('width',w); bg.setAttribute('height',h);
@@ -902,7 +915,7 @@ function markNext(){ const r=runAt(curM); const btn=document.getElementById('nex
 // put a floating button just below the bar being played (short finger/mouse travel); bottom of the screen if that bar isn't visible
 function barRect(num){ const svg=document.querySelector('#score svg'); if(!svg||!osmd) return null;
   const rc=svg.getBoundingClientRect(), vb=svg.viewBox.baseVal, sc=(vb&&vb.width?vb.width:rc.width)/rc.width, L=osmd.GraphicSheet.MeasureList;
-  let gm=null; for(const row of L){ const g=row[0]; if(g&&g.MeasureNumber<=num&&(!gm||g.MeasureNumber>gm.MeasureNumber)) gm=g; } // a multi-bar rest is drawn at its first bar
+  let gm=null; for(const row of L){ const g=row[0]; if(g&&GN(g)<=num&&(!gm||GN(g)>GN(gm))) gm=g; } // a multi-bar rest is drawn at its first bar
   if(!gm) return null; const ps=gm.PositionAndShape, z=10;
   const mb=mbox(gm); return {left:rc.left+mb.x*z/sc, top:rc.top+(mb.y-3)*z/sc, width:mb.w*z/sc, height:10*z/sc}; }
 function placeUnder(f,num){ const r=barRect(num), hh=(document.querySelector('header')||{}).offsetHeight||0;
@@ -939,7 +952,7 @@ function barAt(cx,cy){ const svg=document.querySelector('#score svg'); if(!svg||
   const px=(cx-rc.left)*sc, py=(cy-rc.top)*sc, z=10;
   for(const row of osmd.GraphicSheet.MeasureList){ const gm=row[0]; if(!gm) continue; const ps=gm.PositionAndShape;
     const x=ps.AbsolutePosition.x*z, y=(ps.AbsolutePosition.y-3)*z, w=ps.Size.width*z, h=10*z;
-    if(px>=x&&px<=x+w&&py>=y&&py<=y+h){ const mb=mbox(gm), fx=mb.x*z, fy=(mb.y-1.8)*z, fh=7.6*z; return {num:gm.MeasureNumber, left:rc.left+scrollX+fx/sc, top:rc.top+scrollY+fy/sc, width:mb.w*z/sc, height:fh/sc}; } }
+    if(px>=x&&px<=x+w&&py>=y&&py<=y+h){ const mb=mbox(gm), fx=mb.x*z, fy=(mb.y-1.8)*z, fh=7.6*z; return {num:GN(gm), left:rc.left+scrollX+fx/sc, top:rc.top+scrollY+fy/sc, width:mb.w*z/sc, height:fh/sc}; } }
   return null; }
 function boxAt(id,b,cls){ let e=document.getElementById(id); if(!b){ if(e){ e.hidden=true; e.classList.remove('fade'); } return; }
   if(!e){ e=document.createElement('div'); e.id=id; e.className=cls; document.body.appendChild(e); }
@@ -1468,7 +1481,7 @@ function markBad(){ const svg=document.querySelector('#score svg'); if(!svg) ret
   if(!editMode||!osmd||!S||!S.measures) return;
   const a=analyse(); if(!a.len.size&&!a.range.size) return;
   const NS='http://www.w3.org/2000/svg', z=10;
-  for(const row of osmd.GraphicSheet.MeasureList){ const gm=row[0]; if(!gm) continue; const k=gm.MeasureNumber; if(!a.len.has(k)&&!a.range.has(k)) continue; const ps=gm.PositionAndShape;
+  for(const row of osmd.GraphicSheet.MeasureList){ const gm=row[0]; if(!gm) continue; const k=GN(gm); if(!a.len.has(k)&&!a.range.has(k)) continue; const ps=gm.PositionAndShape;
     const r=document.createElementNS(NS,'rect'); r.setAttribute('class','badbar');
     const mb=mbox(gm); r.setAttribute('x',mb.x*z); r.setAttribute('y',(mb.y-2.5)*z); r.setAttribute('width',mb.w*z); r.setAttribute('height',9*z);
     r.setAttribute('rx',6); r.setAttribute('fill','rgba(220,38,38,.16)'); r.setAttribute('stroke','rgba(220,38,38,.55)'); r.setAttribute('stroke-width',2);
@@ -1548,6 +1561,7 @@ function openEditor(num){
     const a=[...m2.children].filter(c=>c.tagName==='attributes'); if(nx) a.forEach(x=>{ if(!nx.querySelector('time')||!x.querySelector('time')) nx.prepend(x); });
     m2.remove(); commit(d2,'Takt '+num+' slettet'); };
   showOriginal(num);
+  box.prepend(row('Det står i takten',barContent(num)));
   if(restVoice(m)!=null) row('Ekstra pause','<button id="edXr">Fjern den ekstra pause</button>').querySelector('#edXr').onclick=()=>{
     const d2=xdoc(), m2=xm(d2,num), i=restVoice(m2); if(i==null) return; let v=0, kill=[], lastB=null;
     for(const c of [...m2.children]){ if(c.tagName==='backup'){ if(v===i&&i>0) kill.push(c); v++; lastB=c; continue; } if(v===i&&c.tagName==='note') kill.push(c); if(v===i&&i===0&&c.tagName==='backup') kill.push(c); }
@@ -1562,6 +1576,28 @@ function openEditor(num){
   $('edWhy').textContent=why.join(' '); $('edWhy').hidden=!why.length;
   $('ed').hidden=false; document.body.classList.add('ed-open');
   requestAnimationFrame(()=>{ const r=barRect(num), hh=(document.querySelector('header')||{}).offsetHeight||0; if(r){ const eh=$('edHint').hidden?0:$('edHint').offsetHeight; const want=hh+eh+24; scrollBy({top:r.top-want,behavior:'smooth'}); } }); }
+// ---- what is really in the bar, voice by voice, drawn to scale – also things the score doesn't draw
+// (invisible rests, gaps, a missing or extra beat)
+function barContent(num){ const d=xdoc(), m=xm(d,num); if(!m) return ''; const sm=S.measures.find(x=>x.num===num); const full=sm?sm.beats:4;
+  let div=1; for(const x of d.querySelectorAll('part > measure')){ const dv=x.querySelector('divisions'); if(dv) div=+dv.textContent; if(x===m) break; }
+  const vs=[[]]; let t=0;
+  for(const c of m.children){
+    if(c.tagName==='backup'){ vs.push([]); t-=(+c.querySelector('duration').textContent)/div; t=Math.max(0,t); continue; }
+    if(c.tagName==='forward'){ const du=(+c.querySelector('duration').textContent)/div; vs[vs.length-1].push({t,du,k:'gap',l:'tomt'}); t+=du; continue; }
+    if(c.tagName!=='note'||c.querySelector('chord')||c.querySelector('grace')) continue;
+    const r=c.querySelector('rest'), mr=r&&r.getAttribute('measure')==='yes'; const du=mr?full:(+c.querySelector('duration').textContent)/div;
+    const hid=c.getAttribute('print-object')==='no'; const p=c.querySelector('pitch');
+    vs[vs.length-1].push({t,du,k:r?'rest':'note',l:r?(hid?'usynlig pause':'pause'):noteName(p),hid}); t+=du; }
+  const fmt=v=>{ const r=Math.round(v*4)/4; return String(r).replace('.',','); };
+  let html='<div class="bc">';
+  vs.filter(v=>v.length).forEach((v,i,all)=>{ const end=v.reduce((a,x)=>Math.max(a,x.t+x.du),0), sc=Math.max(full,end);
+    html+='<div class="bcv">'+(all.length>1?'<span class="bcn">Stemme '+(i+1)+'</span>':'')+'<div class="bcl">';
+    if(v[0].t>1e-3) html+='<i class="gap" style="left:0;width:'+(100*v[0].t/sc)+'%" title="tomt">tomt</i>';
+    for(const x of v) html+='<i class="'+x.k+(x.hid?' hid':'')+'" style="left:'+(100*x.t/sc)+'%;width:'+(100*x.du/sc)+'%" title="'+x.l+' · '+fmt(x.du)+' slag">'+x.l+'</i>';
+    if(end<full-1e-3) html+='<i class="miss" style="left:'+(100*end/sc)+'%;width:'+(100*(full-end)/sc)+'%">mangler '+fmt(full-end)+'</i>';
+    if(end>full+1e-3) html+='<b class="bcend" style="left:'+(100*full/sc)+'%"></b>';
+    html+='</div><span class="bcs'+(Math.abs(end-full)>1e-3?' bad':'')+'">'+fmt(end)+' af '+fmt(full)+' slag</span></div>'; });
+  return html+'</div>'; }
 // ---- the line from the scanned sheet, shown above the edit buttons, so you can see what the bar should be
 function showOriginal(num){ const box=$('edOrig'); box.innerHTML=''; const cur=LIB.find(x=>x.id===curId); const d=xdoc(), m=xm(d,num); if(!m) return;
   const src=(m.getAttribute('oncue-src')||'').split(',').map(Number);
@@ -1794,6 +1830,7 @@ function updateSongBtn(){ const cur=LIB.find(x=>x.id===curId), m=songMeta();
   $('sbT').textContent=title; $('sbS').textContent=[arr||comp,part].filter(Boolean).join(' · ');
   $('songBtn').title=title+(arr||comp?' – '+(arr||comp):''); }
 new MutationObserver(()=>setTimeout(updateSongBtn,0)).observe(document.getElementById('score'),{childList:true});
+new MutationObserver(()=>setNumOff()).observe(document.getElementById('score'),{childList:true});
 // ---- timeline under the song row
 { const T=$('tline'), G=$('tlSegs'), P=$('tlPos'); let segs=[], tot=0, last=-1;
   function build(){ G.innerHTML=''; segs=[]; tot=0; if(!S||!S.measures||!S.measures.length){ T.hidden=true; return; } T.hidden=false;
