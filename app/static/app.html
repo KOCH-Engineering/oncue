@@ -713,7 +713,7 @@ let osmd=null, curXML='';
 let followT=0;
 function follow(rr){ if(zoomed()||Date.now()-userScrollT<4000||Date.now()-followT<1500) return;
   const top=(document.querySelector('header')?.offsetHeight||0)+40; if(rr.top>=top&&rr.bottom<=innerHeight-90) return;
-  followT=Date.now(); const target=top+(innerHeight-top)*0.25; scrollTo({top:scrollY+rr.top-target,behavior:'smooth'}); }
+  followT=Date.now(); const target=top+(innerHeight-top)*0.25; dlog('følg: ruller '+Math.round(rr.top-target)); scrollTo({top:scrollY+rr.top-target,behavior:'smooth'}); }
 
 const zoomed=()=>!!(window.visualViewport&&visualViewport.scale>1.05);
 // written-pitch valve chart for B♭ trumpet: midi -> valves
@@ -781,12 +781,12 @@ function markAcc(){ const NS='http://www.w3.org/2000/svg';
 function clearBarBoxes(forget){ document.querySelectorAll('#barPick,#barHover,rect.barbox').forEach(e=>e.remove()); if(forget){ try{ pickNum=null; }catch(e){} } }
 async function renderScore(){ clearBarBoxes(); try{ const fm=hasValves()?document.getElementById('fing').value:'off'; let x=fm!=='off'?addFingering(curXML,fm):curXML;
     x=x.replace(/\s(default-y|relative-y)="[^"]*"/g,''); // OMR positions can push dynamics far from the staff: let the renderer place them
-    await osmd.load(x); try{ const LW=document.documentElement.clientWidth||innerWidth; let NZ=1; try{ NZ=+(localStorage.getItem('na_nz')||1)||1; }catch(e){} osmd.zoom=(LW<=500?0.55:LW<=800?0.75:1)*NZ; const E=osmd.EngravingRules; const nar=LW<=700; E.PageLeftMargin=nar?1:3; E.PageRightMargin=nar?1:3; E.PageTopMargin=nar?1:4; E.PageBottomMargin=2; E.FingeringPosition=0; E.FingeringPositionFromXML=true; E.FingeringInsideStafflines=false; E.FingeringFontSize=1.05; osmd.EngravingRules.BetweenStaffLinesDistance=Math.max(osmd.EngravingRules.BetweenStaffLinesDistance,0);}catch(e){} osmd.render(); setNumOff(); try{ if(pickNum!=null&&M(pickNum)) setTimeout(()=>boxAt('barPick',{num:pickNum},'barbox pick'),0); }catch(e){} markAcc(); pageMarks(); osmd.cursor.reset(); osmd.cursor.show(); }
+    await osmd.load(x); try{ const LW=document.documentElement.clientWidth||innerWidth; let NZ=1; try{ NZ=+(localStorage.getItem('na_nz')||1)||1; }catch(e){} osmd.zoom=(LW<=500?0.55:LW<=800?0.75:1)*NZ; const E=osmd.EngravingRules; const nar=LW<=700; E.PageLeftMargin=nar?1:3; E.PageRightMargin=nar?1:3; E.PageTopMargin=nar?1:4; E.PageBottomMargin=2; E.FingeringPosition=0; E.FingeringPositionFromXML=true; E.FingeringInsideStafflines=false; E.FingeringFontSize=1.05; osmd.EngravingRules.BetweenStaffLinesDistance=Math.max(osmd.EngravingRules.BetweenStaffLinesDistance,0);}catch(e){} osmd.FollowCursor=false; osmd.render(); setNumOff(); try{ if(pickNum!=null&&M(pickNum)) setTimeout(()=>boxAt('barPick',{num:pickNum},'barbox pick'),0); }catch(e){} markAcc(); pageMarks(); osmd.cursor.reset(); osmd.cursor.show(); }
   catch(err){ document.getElementById('score').textContent='Kunne ikke vise noderne (afspilning virker stadig).'; } }
 let osmdReadyRes; const osmdReady=new Promise(r=>osmdReadyRes=r);
 (async()=>{try{
   document.getElementById('score').textContent='';
-  osmd=new opensheetmusicdisplay.OpenSheetMusicDisplay('score',{autoResize:false,drawTitle:(document.documentElement.clientWidth||innerWidth)>700,drawSubtitle:(document.documentElement.clientWidth||innerWidth)>700,drawPartNames:false,autoGenerateMultipleRestMeasuresFromRestMeasures:false});
+  osmd=new opensheetmusicdisplay.OpenSheetMusicDisplay('score',{autoResize:false,followCursor:false,drawTitle:(document.documentElement.clientWidth||innerWidth)>700,drawSubtitle:(document.documentElement.clientWidth||innerWidth)>700,drawPartNames:false,autoGenerateMultipleRestMeasuresFromRestMeasures:false});
   curXML=XML; await renderScore(); osmdReadyRes();
 }catch(e){document.getElementById('score').textContent='Kunne ikke vise noderne (afspilning virker stadig).'; osmdReadyRes();}})();
 function cursorTo(q){ // q in quarters
@@ -2016,6 +2016,13 @@ async function deleteSong(id){ const s=LIB.find(x=>x.id===id); if(!s) return; aw
         if(n!=null){ const r=barRect(n); anchor={num:n,off:r?Math.max(80,Math.min(r.top,innerHeight*0.6)):innerHeight*0.35}; } }catch(e){}
       dlog('ny bredde '+w+' – tegner noderne om'); await renderScore();
       if(anchor) requestAnimationFrame(()=>{ const r=barRect(anchor.num); if(r) scrollBy(0,r.top-anchor.off); }); },350); }); }
+// diagnostics for unexpected jumps: log page scrolls and zoom-view moves that the user didn't make (shown in Fejllog)
+{ let lastY=scrollY, lastTouch=0, lastV=null, n=0, t0=Date.now();
+  for(const ev of ['touchstart','touchmove','touchend','wheel']) addEventListener(ev,()=>lastTouch=Date.now(),{passive:true});
+  addEventListener('scroll',()=>{ const d=scrollY-lastY; lastY=scrollY; if(Math.abs(d)<3||Date.now()-lastTouch<800) return; if(Date.now()-t0>60000){ t0=Date.now(); n=0; } if(++n>25) return;
+    dlog('side rullet '+(d>0?'+':'')+Math.round(d)+' uden berøring'+(zoomed()?' (zoomet)':'')); },{passive:true});
+  if(window.visualViewport) visualViewport.addEventListener('scroll',()=>{ const v=visualViewport, k=Math.round(v.offsetTop)+','+Math.round(v.offsetLeft);
+    if(lastV&&k!==lastV&&Date.now()-lastTouch>800){ if(Date.now()-t0>60000){ t0=Date.now(); n=0; } if(++n<=25) dlog('zoom-udsnit flyttet '+lastV+' → '+k+' uden berøring (zoom '+v.scale.toFixed(2)+')'); } lastV=k; }); }
 // ---- timeline under the song row
 { const T=$('tline'), G=$('tlSegs'), P=$('tlPos'); let segs=[], tot=0, last=-1;
   function build(){ G.innerHTML=''; segs=[]; tot=0; if(!S||!S.measures||!S.measures.length){ T.hidden=true; return; } T.hidden=false;
