@@ -3,7 +3,7 @@
 # so Portainer's automatic update (with "Re-pull image") deploys the new version.
 services:
   oncue:
-    image: ghcr.io/koch-engineering/oncue:sha-da1026fac191df4f8f8a2c793cba5194a4885f21
+    image: ghcr.io/koch-engineering/oncue:sha-0bea89215fc69bb0b4606d163f9566a87113f44e
     container_name: oncue
     restart: unless-stopped
     ports:
