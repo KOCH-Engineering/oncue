@@ -144,7 +144,7 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:8px 24px;justify-content:space-betw
 </script>
 <script>
 // build info, plus a red dot when GitHub has built a newer image that the server hasn't pulled yet
-function showVer(){ fetch('/api/version',{cache:'no-store'}).then(r=>r.json()).then(v=>{const e=document.getElementById('ver');if(!e)return;
+function showVer(){ fetch('/api/version?fresh=1',{cache:'no-store'}).then(r=>r.json()).then(v=>{const e=document.getElementById('ver');if(!e)return;
 e.textContent='Build '+v.build+(v.date?' · '+v.date:'')+' · ';const a=document.createElement('a');a.textContent='sha-'+v.short;a.title='Samme nummer som i Portainer → Containers → Image (…oncue:sha-'+v.short+'…)';a.style.color='inherit';
 if(v.url){a.href=v.url;a.target='_blank';}e.appendChild(a);
 

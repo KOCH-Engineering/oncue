@@ -467,13 +467,14 @@ threading.Thread(target=janitor, daemon=True).start()
 # ---------------------------------------------------------------- API
 _latest = {"t": 0, "sha": "", "ok": 0, "pending": "", "pending_msg": "", "etag": "", "commits": None, "good": 0}
 _deploy = {}   # code sha (7) -> the "Deploy image" commit Portainer shows
-def latest_built():
+def latest_built(fresh=False):
     """Newest image GitHub has built, plus the newest code commit on main (which may not be built yet).
     One call to GitHub's commit list: the bot's "Deploy image sha-…" commits say what is built; the newest other
     commit is the newest change. Falls back to docker-compose.yml on raw.githubusercontent.com (CDN-cached ~5 min).
     Cached 90 s; failures retried after 20 s."""
     import urllib.request
-    if time.time() - _latest["t"] > (90 if _latest["ok"] else 20):
+    age = time.time() - _latest["t"]
+    if age > (30 if _latest["ok"] else 15) or (fresh and age > 5):   # fresh: page (re)load asks GitHub right away
         _latest["t"] = time.time()
         got = False
         if not os.environ.get("ONCUE_COMPOSE_URL"):
@@ -609,9 +610,9 @@ def system_api():
 
 
 @app.get("/api/version")
-def version():
+def version(fresh: int = 0):
     sha = os.environ.get("ONCUE_SHA", "dev")
-    new = latest_built() if sha != "dev" else ""
+    new = latest_built(bool(fresh)) if sha != "dev" else ""
     upd = bool(new) and not new.startswith(sha[:7])
     return {"build": os.environ.get("ONCUE_BUILD", "0"), "sha": sha, "short": sha[:7],
             "date": os.environ.get("ONCUE_BUILD_DATE", ""),
