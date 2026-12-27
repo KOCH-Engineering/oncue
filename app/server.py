@@ -541,7 +541,11 @@ def system_status():
     """Health of the host as seen from the container: model, CPU temperature, fan, load, memory, disk, uptime,
     and the Pi's under-voltage alarm. /proc and /sys show the host's values, so no extra rights are needed."""
     import glob
-    out = {"model": _read("/sys/firmware/devicetree/base/model") or _read("/proc/device-tree/model") or ""}
+    model = _read("/sys/firmware/devicetree/base/model") or _read("/proc/device-tree/model") or ""
+    if not model:   # inside a container the device tree is often hidden; the Pi kernel also names the board here
+        m = re.search(r"^Model\s*:\s*(.+)$", _read("/proc/cpuinfo") or "", re.M)
+        model = m.group(1).strip() if m else ""
+    out = {"model": model}
     temps = []
     for z in glob.glob("/sys/class/thermal/thermal_zone*"):
         t, kind = _read(z + "/temp"), (_read(z + "/type") or "")
