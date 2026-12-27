@@ -47,6 +47,8 @@ Efter det første build skal imaget gøres offentligt, så Portainer kan hente d
 2. GitHub Actions bygger et nyt image (ca. 15–30 minutter) og skriver det nye image-tag ind i `docker-compose.yml`.
 3. Portainer opdager ændringen inden for 5 minutter, henter det nye image og genstarter containeren.
 
+Nederst i appen kan man følge det: en orange prik **ny ændring … bygges – ikke installeret endnu**, mens GitHub bygger; en rød prik **ny version …**, når den er bygget, men ikke hentet endnu; og **✓ nyeste**, når serveren kører den seneste.
+
 Sangene på telefonerne bliver ikke berørt af opdateringer.
 
 ---

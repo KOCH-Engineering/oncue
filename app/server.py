@@ -465,38 +465,48 @@ threading.Thread(target=janitor, daemon=True).start()
 
 
 # ---------------------------------------------------------------- API
-_latest = {"t": 0, "sha": "", "ok": 0}
+_latest = {"t": 0, "sha": "", "ok": 0, "pending": "", "pending_msg": ""}
 _deploy = {}   # code sha (7) -> the "Deploy image" commit Portainer shows
 def latest_built():
-    """Newest image GitHub has built: the sha tag the workflow writes into docker-compose.yml on main.
-    Asks GitHub's API first (fresh), then raw.githubusercontent.com (CDN-cached ~5 min). Cached 2 min; failures retried after 20 s."""
+    """Newest image GitHub has built, plus the newest code commit on main (which may not be built yet).
+    One call to GitHub's commit list: the bot's "Deploy image sha-…" commits say what is built; the newest other
+    commit is the newest change. Falls back to docker-compose.yml on raw.githubusercontent.com (CDN-cached ~5 min).
+    Cached 90 s; failures retried after 20 s."""
     import urllib.request
-    if time.time() - _latest["t"] > (120 if _latest["ok"] else 20):
+    if time.time() - _latest["t"] > (90 if _latest["ok"] else 20):
         _latest["t"] = time.time()
-        urls = [os.environ.get("ONCUE_COMPOSE_URL", "")] if os.environ.get("ONCUE_COMPOSE_URL") else [
-            "https://api.github.com/repos/KOCH-Engineering/oncue/contents/docker-compose.yml?ref=main",
-            "https://raw.githubusercontent.com/KOCH-Engineering/oncue/main/docker-compose.yml"]
-        for u in urls:
+        got = False
+        if not os.environ.get("ONCUE_COMPOSE_URL"):
             try:
-                req = urllib.request.Request(u, headers={"Accept": "application/vnd.github.raw", "User-Agent": "OnCue"})
-                txt = urllib.request.urlopen(req, timeout=6).read().decode()
-                m = re.search(r"image:\s*\S+:sha-([0-9a-f]{7,40})", txt)
-                if m:
-                    _latest.update(sha=m.group(1), ok=1)
-                    break
+                req = urllib.request.Request("https://api.github.com/repos/KOCH-Engineering/oncue/commits?sha=main&per_page=20",
+                                             headers={"Accept": "application/vnd.github+json", "User-Agent": "OnCue"})
+                commits = json.loads(urllib.request.urlopen(req, timeout=6).read())
+                built = None
+                for c in commits:
+                    m = re.search(r"Deploy image sha-([0-9a-f]{7,40})", c.get("commit", {}).get("message", ""))
+                    if m:
+                        _deploy[m.group(1)[:7]] = c["sha"][:7]
+                        built = built or m.group(1)
+                code = next((c for c in commits if not c.get("commit", {}).get("message", "").startswith("Deploy image")), None)
+                _latest["pending"] = code["sha"] if code else ""
+                _latest["pending_msg"] = code["commit"]["message"].split("\n")[0][:90] if code else ""
+                if built:
+                    _latest.update(sha=built, ok=1)
+                    got = True
             except Exception as e:
-                print("update check failed:", u, e, flush=True)
-        else:
-            _latest["ok"] = 0
-        try:  # which bot commit deployed which image (that is the commit Portainer shows)
-            req = urllib.request.Request("https://api.github.com/repos/KOCH-Engineering/oncue/commits?path=docker-compose.yml&per_page=15",
-                                         headers={"Accept": "application/vnd.github+json", "User-Agent": "OnCue"})
-            for c in json.loads(urllib.request.urlopen(req, timeout=6).read()):
-                m = re.search(r"Deploy image sha-([0-9a-f]{7})", c.get("commit", {}).get("message", ""))
-                if m:
-                    _deploy[m.group(1)] = c["sha"][:7]
-        except Exception as e:
-            print("deploy commit lookup failed:", e, flush=True)
+                print("update check (commits) failed:", e, flush=True)
+        if not got:
+            for u in [os.environ.get("ONCUE_COMPOSE_URL") or "https://raw.githubusercontent.com/KOCH-Engineering/oncue/main/docker-compose.yml"]:
+                try:
+                    req = urllib.request.Request(u, headers={"Accept": "application/vnd.github.raw", "User-Agent": "OnCue"})
+                    m = re.search(r"image:\s*\S+:sha-([0-9a-f]{7,40})", urllib.request.urlopen(req, timeout=6).read().decode())
+                    if m:
+                        _latest.update(sha=m.group(1), ok=1)
+                        got = True
+                except Exception as e:
+                    print("update check failed:", u, e, flush=True)
+            if not got:
+                _latest["ok"] = 0
     return _latest["sha"]
 
 
@@ -509,7 +519,10 @@ def version():
             "date": os.environ.get("ONCUE_BUILD_DATE", ""),
             "url": f"https://github.com/KOCH-Engineering/oncue/commit/{sha}" if sha != "dev" else "",
             "update": upd, "latest": new[:7] if upd else "", "checked": bool(new), "box": bool(box_link()),
-            "deploy": _deploy.get(sha[:7], "")}
+            "deploy": _deploy.get(sha[:7], ""),
+            # a newer change on GitHub that is neither running nor built yet (GitHub Actions is building it)
+            "building": bool(_latest["pending"]) and sha != "dev" and not _latest["pending"].startswith(sha[:7]) and not _latest["pending"].startswith(new[:7] or "-"),
+            "pending": _latest["pending"][:7], "pending_msg": _latest["pending_msg"]}
 
 
 @app.get("/api/ping")

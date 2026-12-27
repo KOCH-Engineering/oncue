@@ -2120,13 +2120,16 @@ if(v.url){a.href=v.url;a.target='_blank';}e.appendChild(a); if(!APP_SHA.startsWi
 if(v.update){const d=document.createElement('a');d.href='https://github.com/KOCH-Engineering/oncue/commit/'+v.latest;d.target='_blank';
 d.title='GitHub har bygget en nyere version ('+v.latest+'), som serveren ikke har hentet endnu. Portainer → Stacks → oncue → Pull and redeploy';
 d.style.cssText='display:inline-flex;align-items:center;gap:4px;margin-left:8px;color:#d93025;text-decoration:none;font-weight:600';
-d.innerHTML='<span style="width:9px;height:9px;border-radius:50%;background:#d93025;display:inline-block"></span>ny version '+v.latest;e.appendChild(d);} else if(v.checked){const k=document.createElement('span');k.textContent=' ✓ nyeste';k.title='Serveren kører den seneste version fra GitHub';k.style.color='#1e8e3e';e.appendChild(k);} }).catch(()=>{}); }
+d.innerHTML='<span style="width:9px;height:9px;border-radius:50%;background:#d93025;display:inline-block"></span>ny version '+v.latest;e.appendChild(d);} else if(v.building){const d=document.createElement('a');d.href='https://github.com/KOCH-Engineering/oncue/commit/'+v.pending;d.target='_blank';
+d.title='Der er en ny ændring på GitHub ('+v.pending+(v.pending_msg?': '+v.pending_msg:'')+'). GitHub bygger den nu – derefter henter Portainer den selv.';
+d.style.cssText='display:inline-flex;align-items:center;gap:4px;margin-left:8px;color:#b06000;text-decoration:none;font-weight:600';
+d.innerHTML='<span style="width:9px;height:9px;border-radius:50%;background:#f29900;display:inline-block"></span>ny ændring '+v.pending+' bygges – ikke installeret endnu';e.appendChild(d);} else if(v.checked){const k=document.createElement('span');k.textContent=' ✓ nyeste';k.title='Serveren kører den seneste version fra GitHub';k.style.color='#1e8e3e';e.appendChild(k);} }).catch(()=>{}); }
 const APP_SHA='__ONCUE_SHA__'; // filled in when the image is built
 // the code in this page is older than what the server runs (a cached page): offer a reload
 function staleCheck(v){ if(!v||!v.sha||v.sha==='dev'||APP_SHA.startsWith('__')) return; if(v.sha.slice(0,7)===APP_SHA.slice(0,7)) return;
   if(document.getElementById('staleBar')) return; const b=document.createElement('div'); b.id='staleBar';
   b.innerHTML='<span>Der er en ny version af OnCue</span><button>Genindlæs</button>'; b.querySelector('button').onclick=()=>{ dlog('genindlæs til ny version'); location.reload(); }; document.body.appendChild(b); }
 { const sv=showVer; showVer=function(){ sv(); fetch('/api/version',{cache:'no-store'}).then(r=>r.json()).then(staleCheck).catch(()=>{}); }; }
-showVer(); setInterval(showVer,5*60*1000); document.addEventListener('visibilitychange',()=>{ if(!document.hidden) showVer(); });
+showVer(); setInterval(showVer,60*1000); document.addEventListener('visibilitychange',()=>{ if(!document.hidden) showVer(); });
 </script>
 </body></html>
