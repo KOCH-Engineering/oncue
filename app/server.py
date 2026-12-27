@@ -465,7 +465,7 @@ threading.Thread(target=janitor, daemon=True).start()
 
 
 # ---------------------------------------------------------------- API
-_latest = {"t": 0, "sha": "", "ok": 0, "pending": "", "pending_msg": ""}
+_latest = {"t": 0, "sha": "", "ok": 0, "pending": "", "pending_msg": "", "etag": "", "commits": None, "good": 0}
 _deploy = {}   # code sha (7) -> the "Deploy image" commit Portainer shows
 def latest_built():
     """Newest image GitHub has built, plus the newest code commit on main (which may not be built yet).
@@ -478,9 +478,24 @@ def latest_built():
         got = False
         if not os.environ.get("ONCUE_COMPOSE_URL"):
             try:
-                req = urllib.request.Request("https://api.github.com/repos/KOCH-Engineering/oncue/commits?sha=main&per_page=20",
-                                             headers={"Accept": "application/vnd.github+json", "User-Agent": "OnCue"})
-                commits = json.loads(urllib.request.urlopen(req, timeout=6).read())
+                # conditional request: an unchanged answer (304) does not count against GitHub's 60 calls/hour
+                # without login, which every app on the same internet connection shares
+                import urllib.error
+                hdr = {"Accept": "application/vnd.github+json", "User-Agent": "OnCue"}
+                if _latest["etag"] and _latest["commits"] is not None:
+                    hdr["If-None-Match"] = _latest["etag"]
+                if os.environ.get("GITHUB_TOKEN"):
+                    hdr["Authorization"] = f"Bearer {os.environ['GITHUB_TOKEN']}"
+                req = urllib.request.Request("https://api.github.com/repos/KOCH-Engineering/oncue/commits?sha=main&per_page=20", headers=hdr)
+                try:
+                    r = urllib.request.urlopen(req, timeout=6)
+                    commits = json.loads(r.read())
+                    _latest["etag"], _latest["commits"] = r.headers.get("ETag", ""), commits
+                except urllib.error.HTTPError as he:
+                    if he.code != 304:
+                        raise
+                    commits = _latest["commits"]
+                _latest["good"] = time.time()
                 built = None
                 for c in commits:
                     m = re.search(r"Deploy image sha-([0-9a-f]{7,40})", c.get("commit", {}).get("message", ""))
