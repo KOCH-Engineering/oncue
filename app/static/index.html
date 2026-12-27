@@ -166,6 +166,20 @@ function showSys(){ fetch('/api/system',{cache:'no-store'}).then(r=>r.json()).th
  o.style.color=x.warnings.length?'#d93025':''; if(x.warnings.length) o.textContent+=' · ⚠ '+x.warnings[0];
 }).catch(()=>{}); }
 showSys(); setInterval(showSys,60*1000);
+// a slim bar at the top of the page while a new version is being built on GitHub (blue) or waiting to be installed (orange)
+function showUpdBar(){ fetch('/api/version',{cache:'no-store'}).then(r=>r.json()).then(v=>{
+ let b=document.getElementById('updBar');
+ const want=v.update?'ready':(v.building?'building':'');
+ if(!want){ if(b) b.remove(); return; }
+ if(b&&b.dataset.closed===want+(v.latest||v.pending)) return;
+ if(!b){ b=document.createElement('div'); b.id='updBar'; document.body.appendChild(b); }
+ b.dataset.kind=want;
+ b.style.cssText='position:fixed;top:0;left:0;right:0;z-index:80;display:flex;align-items:center;gap:10px;justify-content:center;padding:6px 40px 6px 12px;font:14px/1.3 system-ui,sans-serif;'+(want==='ready'?'background:#fff3e0;color:#a84300;border-bottom:1px solid #ffc078':'background:#e7f5ff;color:#1864ab;border-bottom:1px solid #a5d8ff');
+ b.innerHTML=(want==='ready'?'⬇️ Ny version <b>'+v.latest+'</b> af OnCue er klar – den installeres inden for 5 minutter (eller Portainer → Stacks → oncue → Pull and redeploy).':'⏳ Ny version af OnCue bygges på GitHub ('+v.pending+(v.pending_msg?': '+v.pending_msg.replace(/[<>&]/g,''):'')+') – det tager 15–30 minutter.')+'<button title="Skjul" style="position:absolute;right:8px;border:0;background:none;font-size:18px;cursor:pointer;color:inherit">×</button>';
+ b.querySelector('button').onclick=()=>{ b.dataset.closed=want+(v.latest||v.pending); b.style.display='none'; };
+}).catch(()=>{}); }
+showUpdBar(); setInterval(showUpdBar,60*1000);
+
 
 </script>
 </body>
