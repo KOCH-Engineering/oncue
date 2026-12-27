@@ -156,6 +156,17 @@ d.title='Der er en ny ændring på GitHub ('+v.pending+(v.pending_msg?': '+v.pen
 d.style.cssText='display:inline-flex;align-items:center;gap:4px;margin-left:8px;color:#b06000;text-decoration:none;font-weight:600';
 d.innerHTML='<span style="width:9px;height:9px;border-radius:50%;background:#f29900;display:inline-block"></span>ny ændring '+v.pending+' bygges – ikke installeret endnu';e.appendChild(d);} else if(v.checked){const k=document.createElement('span');k.textContent=' ✓ nyeste';k.title='Serveren kører den seneste version fra GitHub';k.style.color='#1e8e3e';e.appendChild(k);} }).catch(()=>{}); }
 showVer(); setInterval(showVer,60*1000);
+// a small status of the server (the Raspberry Pi) next to the version: temperature, with the rest on hover
+function showSys(){ fetch('/api/system',{cache:'no-store'}).then(r=>r.json()).then(x=>{const e=document.getElementById('ver');if(!e)return;
+ let o=document.getElementById('sysInfo'); if(!o){o=document.createElement('span');o.id='sysInfo';o.style.marginLeft='8px';e.after(o);}
+ const gb=b=>(b/1073741824).toLocaleString('da-DK',{maximumFractionDigits:1})+' GB', pc=(u,t)=>t?Math.round(u/t*100)+' %':'–';
+ const up=s=>{if(s==null)return'–';const d=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=Math.floor(s%3600/60);return d?d+' d '+h+' t':h?h+' t '+m+' min':m+' min';};
+ o.textContent=' · 🖥 '+(x.temp_c!=null?x.temp_c.toLocaleString('da-DK')+' °C · ':'')+'CPU '+(x.cpu_pct!=null?x.cpu_pct+' %':'–')+' · RAM '+pc(x.mem_used,x.mem_total)+' · disk '+pc(x.disk_used,x.disk_total);
+ o.title=(x.model||'Server')+'\nCPU-temperatur: '+(x.temp_c!=null?x.temp_c+' °C':'–')+(x.fan_rpm!=null?' · blæser '+x.fan_rpm+' o/min':'')+'\nCPU: '+(x.cpu_pct!=null?x.cpu_pct+' %':'–')+(x.load?' (belastning '+x.load.join(' / ')+')':'')+'\nRAM: '+(x.mem_total?gb(x.mem_used)+' af '+gb(x.mem_total):'–')+'\nDisk: '+(x.disk_total?gb(x.disk_used)+' af '+gb(x.disk_total):'–')+'\nOppe: '+up(x.uptime_s)+' · OnCue: '+up(x.app_uptime_s)+(x.warnings.length?'\n\n⚠ '+x.warnings.join('\n⚠ '):'');
+ o.style.color=x.warnings.length?'#d93025':''; if(x.warnings.length) o.textContent+=' · ⚠ '+x.warnings[0];
+}).catch(()=>{}); }
+showSys(); setInterval(showSys,60*1000);
+
 </script>
 </body>
 </html>

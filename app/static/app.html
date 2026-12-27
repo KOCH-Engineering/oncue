@@ -2130,6 +2130,17 @@ function staleCheck(v){ if(!v||!v.sha||v.sha==='dev'||APP_SHA.startsWith('__')) 
   if(document.getElementById('staleBar')) return; const b=document.createElement('div'); b.id='staleBar';
   b.innerHTML='<span>Der er en ny version af OnCue</span><button>Genindlæs</button>'; b.querySelector('button').onclick=()=>{ dlog('genindlæs til ny version'); location.reload(); }; document.body.appendChild(b); }
 { const sv=showVer; showVer=function(){ sv(); fetch('/api/version',{cache:'no-store'}).then(r=>r.json()).then(staleCheck).catch(()=>{}); }; }
-showVer(); setInterval(showVer,60*1000); document.addEventListener('visibilitychange',()=>{ if(!document.hidden) showVer(); });
+showVer(); setInterval(showVer,60*1000);
+// a small status of the server (the Raspberry Pi) next to the version: temperature, with the rest on hover
+function showSys(){ fetch('/api/system',{cache:'no-store'}).then(r=>r.json()).then(x=>{const e=document.getElementById('ver');if(!e)return;
+ let o=document.getElementById('sysInfo'); if(!o){o=document.createElement('span');o.id='sysInfo';o.style.marginLeft='8px';e.after(o);}
+ const gb=b=>(b/1073741824).toLocaleString('da-DK',{maximumFractionDigits:1})+' GB', pc=(u,t)=>t?Math.round(u/t*100)+' %':'–';
+ const up=s=>{if(s==null)return'–';const d=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=Math.floor(s%3600/60);return d?d+' d '+h+' t':h?h+' t '+m+' min':m+' min';};
+ o.textContent=' · 🖥 '+(x.temp_c!=null?x.temp_c.toLocaleString('da-DK')+' °C · ':'')+'CPU '+(x.cpu_pct!=null?x.cpu_pct+' %':'–')+' · RAM '+pc(x.mem_used,x.mem_total)+' · disk '+pc(x.disk_used,x.disk_total);
+ o.title=(x.model||'Server')+'\nCPU-temperatur: '+(x.temp_c!=null?x.temp_c+' °C':'–')+(x.fan_rpm!=null?' · blæser '+x.fan_rpm+' o/min':'')+'\nCPU: '+(x.cpu_pct!=null?x.cpu_pct+' %':'–')+(x.load?' (belastning '+x.load.join(' / ')+')':'')+'\nRAM: '+(x.mem_total?gb(x.mem_used)+' af '+gb(x.mem_total):'–')+'\nDisk: '+(x.disk_total?gb(x.disk_used)+' af '+gb(x.disk_total):'–')+'\nOppe: '+up(x.uptime_s)+' · OnCue: '+up(x.app_uptime_s)+(x.warnings.length?'\n\n⚠ '+x.warnings.join('\n⚠ '):'');
+ o.style.color=x.warnings.length?'#d93025':''; if(x.warnings.length) o.textContent+=' · ⚠ '+x.warnings[0];
+}).catch(()=>{}); }
+showSys(); setInterval(showSys,60*1000);
+ document.addEventListener('visibilitychange',()=>{ if(!document.hidden) showVer(); });
 </script>
 </body></html>
