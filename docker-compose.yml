@@ -14,6 +14,9 @@ services:
       HOMR_TIMEOUT: "${HOMR_TIMEOUT:-1500}"
       ADMIN_CODE: "${ADMIN_CODE:-}"
       BOX_LINK: "${BOX_LINK:-}"
+      PORTAINER_URL: "${PORTAINER_URL:-}"       # fx https://10.0.0.20:9443 – så installerer OnCue nye versioner med det samme
+      PORTAINER_TOKEN: "${PORTAINER_TOKEN:-}"   # Portainer → My account → Access tokens (sættes i Portainer, aldrig i git)
+      PORTAINER_STACK: "${PORTAINER_STACK:-oncue}"
       NOTIFY_URL: "${NOTIFY_URL:-}"   # besked når en ny version kører, f.eks. Home Assistant-webhook (sættes i Portainer)   # shared Box folder with the orchestra's sheet music (set in Portainer, never in git)
     volumes:
       - oncue-data:/data        # admin share codes survive updates

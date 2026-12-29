@@ -609,12 +609,92 @@ def system_api():
     return system_status()
 
 
+# ---------------------------------------------------------------- install a new version at once via Portainer
+# Portainer polls GitHub every 5 minutes. With PORTAINER_URL and PORTAINER_TOKEN in the stack's environment
+# (Portainer → My account → Access tokens) OnCue asks Portainer to pull and redeploy its stack as soon as a new
+# image is ready – also on F5. Polling stays on as the fallback. The token never leaves the server.
+_pt = {"sha": "", "t": 0, "msg": "", "ok": None}
+
+
+def _pt_conf():
+    return {"url": os.environ.get("PORTAINER_URL", "").rstrip("/"), "token": os.environ.get("PORTAINER_TOKEN", ""),
+            "stack": os.environ.get("PORTAINER_STACK", "oncue")}
+
+
+def _pt_call(conf, method, path, body=None):
+    import ssl, urllib.request, urllib.error
+    ctx = ssl.create_default_context()
+    if re.match(r"^https://(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|localhost|127\.|[^/]*\.local\b)", conf["url"]):
+        ctx.check_hostname, ctx.verify_mode = False, ssl.CERT_NONE      # Portainer's own self-signed certificate on the LAN
+    req = urllib.request.Request(conf["url"] + path, method=method, data=json.dumps(body).encode() if body is not None else None,
+                                 headers={"X-API-Key": conf["token"], "Content-Type": "application/json", "User-Agent": "OnCue"})
+    try:
+        with urllib.request.urlopen(req, timeout=20, context=ctx) as r:
+            raw = r.read()
+    except urllib.error.HTTPError as e:
+        raise RuntimeError(f"Portainer svarede {e.code}: {e.read().decode('utf-8', 'replace')[:200] or e.reason}")
+    except Exception as e:
+        raise RuntimeError(f"kunne ikke nå Portainer på {conf['url']}: {e}")
+    return json.loads(raw or b"null")
+
+
+def pt_install(sha=""):
+    """Pull and redeploy the stack now. The stack's own environment goes back unchanged (Portainer replaces it)."""
+    conf = _pt_conf()
+    if not (conf["url"] and conf["token"]):
+        raise RuntimeError("PORTAINER_URL og PORTAINER_TOKEN er ikke sat på stakken")
+    stacks = _pt_call(conf, "GET", "/api/stacks") or []
+    st = next((x for x in stacks if str(x.get("Name", "")).lower() == conf["stack"].lower()), None)
+    if not st:
+        raise RuntimeError(f"ingen stak ved navn '{conf['stack']}' (der er: {', '.join(x.get('Name', '') for x in stacks)})")
+    ref = (st.get("GitConfig") or {}).get("ReferenceName") or "refs/heads/main"
+    print(f"update: asking Portainer to install {sha[:7]} now (stack {st.get('Name')})", flush=True)
+    _pt_call(conf, "PUT", f"/api/stacks/{st['Id']}/git/redeploy?endpointId={st.get('EndpointId')}",
+             {"env": st.get("Env") or [], "prune": False, "pullImage": True, "repositoryReferenceName": ref,
+              "repositoryAuthentication": False, "stackName": st.get("Name")})
+    _pt.update(ok=True)
+    return {"ok": True}
+
+
+def _pt_auto(sha):
+    """At most once per new version (again after 3 minutes if it did not take)."""
+    conf = _pt_conf()
+    if not (conf["url"] and conf["token"]) or (_pt["sha"] == sha and time.time() - _pt["t"] < 180):
+        return
+    _pt.update(sha=sha, t=time.time(), msg="installing", ok=None)
+
+    def run():
+        try:
+            pt_install(sha)
+        except Exception as e:
+            _pt.update(ok=False, msg=str(e))
+            print("update: Portainer could not install:", e, flush=True)
+    threading.Thread(target=run, daemon=True).start()
+
+
+@app.post("/api/update/install")
+def update_install():
+    """Anyone may ask for this: it only installs the version GitHub has already built and tested."""
+    sha = os.environ.get("ONCUE_SHA", "dev")
+    new = latest_built(True) if sha != "dev" else ""
+    if not new or new.startswith(sha[:7]):
+        return {"ok": True, "nothing": True}
+    _pt.update(sha="", t=0)
+    _pt_auto(new)
+    return {"ok": True}
+
+
 @app.get("/api/version")
 def version(fresh: int = 0):
     sha = os.environ.get("ONCUE_SHA", "dev")
     new = latest_built(bool(fresh)) if sha != "dev" else ""
     upd = bool(new) and not new.startswith(sha[:7])
+    if upd:
+        _pt_auto(new)            # a new version is ready: ask Portainer to install it now (if set up)
     return {"build": os.environ.get("ONCUE_BUILD", "0"), "sha": sha, "short": sha[:7],
+            "installing": upd and _pt["sha"] == new and _pt["ok"] is not False and time.time() - _pt["t"] < 300,
+            "install_error": _pt["msg"] if upd and _pt["sha"] == new and _pt["ok"] is False else "",
+            "can_install": bool(_pt_conf()["url"] and _pt_conf()["token"]),
             "date": os.environ.get("ONCUE_BUILD_DATE", ""),
             "url": f"https://github.com/KOCH-Engineering/oncue/commit/{sha}" if sha != "dev" else "",
             "update": upd, "latest": new[:7] if upd else "", "checked": bool(new), "box": bool(box_link()),
